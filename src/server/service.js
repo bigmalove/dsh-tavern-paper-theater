@@ -37,6 +37,7 @@ import { createPaperWidgetStore } from '../shared/widget-store.js'
 import { auditWidgetHtml, buildWidgetTexturePrompt, WIDGET_EMBLEM_PRESETS } from '../shared/widget-prompt.js'
 import { createPrintsPackManager } from '../shared/prints-pack.js'
 import harborManifest from '../shared/reading.json'
+import magicScenes from '../shared/magic-scenes.js'
 import magicProps from '../shared/harry-potter.json'
 import basicManifest from '../shared/basic.json'
 import printsManifest from '../shared/prints/manifest.json'
@@ -53,7 +54,7 @@ const BUILTIN_ASSET_PREFIX = '/api/dsh-tavern/plugin-assets/dsh-tavern-paper-the
 const magicGroup = {
   id: 'harry-potter',
   name: '哈利波特',
-  desc: '九件霍格沃茨互动道具。轻触分院帽、展开活点地图，或捕获一枚金色飞贼。',
+  desc: '九件互动道具与五幅通用场景插画。插画可单独使用，也可在图下添加标题和题注。',
   items: magicProps.map(item => ({
     ...item,
     group: 'harry-potter',
@@ -402,10 +403,13 @@ export function createStandalonePaperTheater({
   async function catalog(card, saved, cardName = '') {
     const resources = new Map(), issues = []
     const builtImage = file => builtinAssetUrl(file)
-    const artMap = collectArtMap([harborManifest, basicManifest], builtImage)
+    const artMap = collectArtMap([harborManifest, basicManifest, magicScenes], builtImage)
     const harbor = readingGroup(harborManifest, 'harbor', '雾港手记', new Set((harborManifest.images || []).map(i => i.path)), builtImage, HARBOR_DESC)
     const paper = readingGroup(basicManifest, 'paper', '基础组件', new Set((basicManifest.images || []).map(i => i.path)), builtImage, BASIC_DESC)
-    const baseItems = [...harbor.items, ...paper.items]
+    const illustrations = readingGroup(magicScenes, magicGroup.id, magicGroup.name,
+      new Set(magicScenes.images.map(image => image.path)), builtImage)
+    const magic = { ...magicGroup, items: [...magicGroup.items, ...illustrations.items] }
+    const baseItems = [...harbor.items, ...paper.items, ...illustrations.items]
 
     // 预加载本卡上传的媒体字节为 data URL，供同步函数 applyItemEdits/customGroup 直接引用。
     const customMediaUrls = new Map()
@@ -522,7 +526,7 @@ export function createStandalonePaperTheater({
 
     const custom = saved?.custom || []
     const edits = saved?.edits || {}
-    const rawEditable = [harbor, paper, magicGroup, ...(studioItems.length ? [studioGroup] : []), ...externalGroups]
+    const rawEditable = [harbor, paper, magic, ...(studioItems.length ? [studioGroup] : []), ...externalGroups]
     const editedGroups = applyItemEdits(rawEditable, edits, artMap, resolveCustom)
     const customGrp = customGroup(baseItems, artMap, custom, resolveCustom)
     const groups = [...editedGroups.slice(0, 3), customGrp, ...editedGroups.slice(3)]

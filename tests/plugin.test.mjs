@@ -86,15 +86,23 @@ test('构建、打 ZIP 并从独立安装目录运行纸上剧场：保存、重
   const stop = apply({ tavern })
   const { card, selected, revision, off } = await rpc('read')
   const magic = (await rpc('read')).groups.find(g => g.id === 'harry-potter')
-  assert.equal(magic.items.length, 9)
+  const scenes = magic.items.filter(item => item.template === 'scene')
+  assert.equal(scenes.length, 5)
+  assert.equal(magic.items.filter(item => item.template === 'widget').length, 9)
+  const art = (await rpc('read')).art
   for (const item of magic.items) {
     assert.ok(!selected.includes(item.key))
+    if (item.template === 'scene') {
+      assert.ok(art.some(image => image.src === item.image.src))
+      assert.ok(opened.entries.some(e => e.path === pkg.name + '/assets/' + item.image.src.split(pkg.name + '/').pop()))
+      continue
+    }
     assert.ok(!item.html)
     assert.ok(opened.entries.some(e => e.path === pkg.name + '/assets/harry-potter/' + item.id + '.txt'))
     const runtime = await rpc('widgetRuntimeHtml', { id: item.widgetId })
     assert.match(runtime.html, /mountComponent/)
   }
-  const hat = magic.items[0]
+  const hat = magic.items.find(item => item.id === 'sorting-hat')
   const changes = {
     card, revision, off, enabled: true,
     selected: [...selected, ...magic.items.map(item => item.key)],
@@ -112,6 +120,12 @@ test('构建、打 ZIP 并从独立安装目录运行纸上剧场：保存、重
   assert.equal(props[0].trigger, '旧分院帽')
   const blocks = splitReading(props.map(marker).join('\n'), compileReading(reloaded))
   assert.deepEqual(blocks.filter(b => b.show).map(b => b.item.key), props.map(item => item.key))
+  for (const scene of scenes) {
+    const [block] = splitReading('【' + scene.trigger + '｜第三章｜雾散之前】', compileReading(reloaded))
+    assert.ok(block.show)
+    assert.equal(block.image.src, scene.image.src)
+    assert.deepEqual(block.fields, ['第三章', '雾散之前'])
+  }
   assert.match(await sectionDef.text({ gameId: 'a' }), /旧分院帽/)
   assert.ok(!(await rpc('read', {}, 'b')).selected.includes(hat.key))
   assert.equal(sectionDef.writingReference, true)

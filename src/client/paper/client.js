@@ -1273,7 +1273,7 @@ export function createPaperWeb(deps) {
               className: 'pt-mgr-btn pt-mgr-btn-pill',
               disabled: exportBusy,
               onClick: () => exportPackFile({ scope: 'group', groupId: group.id })
-            }, exportBusy ? '导出中…' : '导出此组件包 (.dshpt)')
+            }, exportBusy ? '导出中…' : group.id === 'harry-potter' ? '仅导出插画 (.dshpt)' : '导出此组件包 (.dshpt)')
           )
         )
       )
