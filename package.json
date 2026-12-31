@@ -1,0 +1,45 @@
+{
+  "name": "dsh-tavern-paper-theater",
+  "displayName": "纸上剧场",
+  "version": "0.2.0",
+  "description": "DSH Tavern 独立纸上剧场插件：在正文中以插画、14 款物理互动道具（含全套 78 张韦特塔罗）与排版组件呈现小说质感，支持 .dshpt 素材包导入导出、按需下载预制底图与小组件设计工坊，全端通用。",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "assets",
+    "skills",
+    "client.js",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "dependencies": {},
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "dsh-tavern-plugin"
+      ]
+    },
+    "compatibility": {
+      "tavernApiVersion": 8
+    }
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "build:check": "node build.mjs --check",
+    "pack:zip": "node build.mjs --zip",
+    "install:local": "node build.mjs --install",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "license": "MIT"
+}

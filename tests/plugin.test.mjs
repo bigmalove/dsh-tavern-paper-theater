@@ -1,0 +1,123 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { openZip } from '../src/shared/zip.js'
+import { buildWidgetTexturePrompt } from '../src/shared/widget-prompt.js'
+import { buildAll, installLocal, packZip } from '../build.mjs'
+import { callHost } from '../src/client/transport.js'
+import { createTransport } from '../src/server/transport.js'
+
+function host() {
+  const handlers = new Map()
+  return {
+    handle(name, fn) {
+      handlers.set(name, fn)
+      return () => handlers.delete(name)
+    },
+    async callHost(name, args) {
+      assert.ok(JSON.stringify(args).length <= 256 * 1024)
+      const result = await handlers.get(name)(args)
+      assert.ok(JSON.stringify(result).length <= 4 * 1024 * 1024)
+      return result
+    }
+  }
+}
+
+function createMemoryPluginData() {
+  let state = null
+  return {
+    async read() { return state === null ? null : structuredClone(state) },
+    async update(fn) {
+      const next = await fn(state === null ? null : structuredClone(state))
+      state = next === undefined ? null : structuredClone(next)
+      return state
+    }
+  }
+}
+
+test('独立纸上剧场可在宿主传输限额内往返大型内容', async () => {
+  const api = host()
+  const register = createTransport(api, () => {})
+  register('echo', args => args)
+  const payload = { sessionId: 'a', text: '测试"🌊'.repeat(900000) }
+  assert.deepEqual(await callHost(api, 'echo', payload), payload)
+  const { id } = await api.callHost('paper-theater:upload', { gameId: 'a', chunk: '{}' })
+  await assert.rejects(api.callHost('echo', { gameId: 'b', uploadId: id }), /过期/)
+  await api.callHost('echo', { gameId: 'a', uploadId: id })
+  await assert.rejects(api.callHost('echo', { gameId: 'a', uploadId: id }), /过期/)
+})
+
+test('构建、打 ZIP 并从独立安装目录运行纸上剧场：保存、重载、小组件与导入导出闭环', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'paper-theater-standalone-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  await buildAll()
+  const zip = await packZip(join(dir, 'plugin.zip'))
+  const opened = await openZip(zip.path)
+  const pkgEntry = opened.entries.find(e => e.path === 'dsh-tavern-paper-theater/package.json')
+  assert.ok(pkgEntry)
+  const pkg = JSON.parse((await opened.read(pkgEntry)).toString('utf8'))
+  assert.equal(pkg.name, 'dsh-tavern-paper-theater')
+  assert.equal(pkg.displayName, '纸上剧场')
+
+  const plugin = join(dir, pkg.name)
+  await installLocal(plugin)
+  const { apply } = await import(pathToFileURL(join(plugin, 'lib/index.js')))
+  const storage = createMemoryPluginData()
+  let sectionDef, widgetTool, skillDir
+  const images = []
+  const tavern = {
+    ...host(),
+    generateImage(input) {
+      images.push(input)
+      return { data: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=', 'base64') }
+    },
+    getGameCardId: ({ gameId }) => gameId + '.json',
+    readPluginData: () => storage.read(),
+    updatePluginData: fn => storage.update(fn),
+    registerTool: tool => { widgetTool = tool },
+    skillSource: src => { skillDir = src.dir },
+    turnSection: def => { sectionDef = def }
+  }
+  const rpc = (op, args = {}, sessionId = 'a') => callHost(tavern, 'paper-theater:rpc', { sessionId, op, ...args })
+  const stop = apply({ tavern })
+  const { card, selected, revision, off } = await rpc('read')
+  const changes = { card, selected, revision, off, enabled: true }
+  await rpc('save', changes)
+  await assert.rejects(rpc('save', changes), /变更/)
+  stop()
+  t.after(apply({ tavern }))
+
+  assert.equal((await rpc('read')).enabled, true)
+  assert.equal(sectionDef.writingReference, true)
+  assert.ok(await sectionDef.text({ gameId: 'a' }))
+  assert.equal(await sectionDef.text({ gameId: 'b' }), '')
+  assert.equal(widgetTool.name, 'paper_theater_widget')
+  assert.deepEqual(widgetTool.skills, ['paper-widget'])
+  assert.ok(skillDir && (await readFile(join(skillDir, 'paper-widget/SKILL.md'), 'utf8')).includes('paper_theater_widget'))
+
+  const missingPrint = await callHost(tavern, 'paper-theater:print', { sessionId: 'a', name: 'nonexistent.webp' })
+  assert.equal(missingPrint.ok, false)
+
+  const clientCode = await readFile(join(plugin, 'client.js'), 'utf8')
+  assert.doesNotMatch(clientCode, /独立插件调试|纸上剧场（调试）/)
+
+  const widget = { id: 'dial', name: '仪表盘', fieldNames: ['读数'], sample: ['零'], skinPresets: [{ key: 'metal', label: '金属' }] }
+  await widgetTool.execute({ action: 'save', widget })
+  await rpc('widgetSave', { widget: { id: 'dial', name: '新仪表盘' } })
+  assert.match(await widgetTool.execute({ action: 'get', id: 'dial' }), /新仪表盘/)
+
+  const brief = '圆形铜表盘，外缘细刻度，中央留白'
+  await rpc('widgetGenerateTexture', { prompt: brief, background: 'opaque' })
+  await widgetTool.execute({ action: 'generate_texture', id: 'dial', slotKey: 'face', texturePrompt: brief, background: 'transparent' })
+  assert.deepEqual(images.map(i => i.prompt), [buildWidgetTexturePrompt(brief), buildWidgetTexturePrompt(brief, 'transparent')])
+  assert.match(await widgetTool.execute({ action: 'get', id: 'dial' }), /"digest"/)
+
+  const { base64, filename } = await callHost(tavern, 'paper-theater:pack-export', { sessionId: 'a', scope: 'selected' })
+  const { preview } = await callHost(tavern, 'paper-theater:pack-inspect', { sessionId: 'a', base64, filename })
+  const { groupId, view } = await rpc('applyImport', { card, importId: preview.importId })
+  assert.ok(view.groups.find(g => g.id === groupId)?.items.length)
+  assert.ok(!(await rpc('read', {}, 'b')).groups.some(g => g.id === groupId))
+})
