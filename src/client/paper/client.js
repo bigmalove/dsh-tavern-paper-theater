@@ -4,6 +4,8 @@ import {
   SCENES,
   FIXED_IMAGE_TEMPLATES,
   EFFECT_TEMPLATES,
+  TEXT_EFFECT_TEMPLATES,
+  TEXT_EFFECTS,
   INTERACTIVE_TEMPLATES,
   skinOptions,
   marker,
@@ -19,7 +21,7 @@ import { createWidgetStudio } from './widget-studio.js'
 
 const TEMPLATE_ORDER = [
   'scene', 'letter', 'postcard', 'ticket', 'telegram', 'map', 'diary', 'polaroid',
-  'archive', 'newspaper', 'scroll', 'watch', 'tarot', 'receipt', 'phone', 'vitals', 'chapter', 'aside', 'note', 'divider', 'quote'
+  'archive', 'newspaper', 'scroll', 'watch', 'tarot', 'receipt', 'phone', 'vitals', 'aside', 'note', 'divider', 'quote'
 ]
 
 const CATEGORIES = ['插画', '互动卡片', '排版组件']
@@ -80,6 +82,7 @@ function serializeCustomForSave(list) {
     if (entry.animation) out.animation = stripUploadForSave(entry.animation)
     if (entry.stateMachine) out.stateMachine = entry.stateMachine
     if (entry.effect) out.effect = entry.effect
+    if (entry.textEffect) out.textEffect = entry.textEffect
     return out
   })
 }
@@ -104,6 +107,7 @@ function serializeEditsForSave(edits) {
     if (entry.animation) next.animation = stripUploadForSave(entry.animation)
     if (entry.stateMachine) next.stateMachine = entry.stateMachine
     if (entry.effect) next.effect = entry.effect
+    if (entry.textEffect) next.textEffect = entry.textEffect
     out[key] = next
   }
   return out
@@ -196,6 +200,10 @@ function cloneItemForDraft(item) {
     defaultImageId,
     defaultImage,
     effect: item.effect || 'still',
+    textEffect: item.textEffect || 'none',
+    previewMode: item.template === 'scene'
+      ? (item.textEffect && item.textEffect !== 'none' ? 'opener' : (item.sample?.length >= 2 ? 'opener' : item.sample?.length === 1 ? 'caption' : 'pure'))
+      : '',
     stateMachine: item.stateMachine || '',
     cover: null,
     coverPreview: item.coverDigest ? (item.image?.src || '') : '',
@@ -248,6 +256,9 @@ function buildDraftCatalog(catalog, draft, creating) {
   }
   if (EFFECT_TEMPLATES.includes(template)) {
     previewItem.effect = draft.effect === 'rive' && !draft.hasExistingRive && !draft.animation ? 'still' : draft.effect
+  }
+  if (TEXT_EFFECT_TEMPLATES.includes(template)) {
+    previewItem.textEffect = draft.textEffect || 'none'
   }
   return {
     catalog: {
@@ -727,6 +738,8 @@ export function createPaperWeb(deps) {
           defaultImageId: '',
           defaultImage: null,
           effect: first.effect && first.effect !== 'rive' ? first.effect : 'still',
+          textEffect: first.textEffect || 'none',
+          previewMode: first.template === 'scene' ? 'pure' : '',
           stateMachine: '',
           cover: null,
           coverPreview: '',
@@ -771,6 +784,8 @@ export function createPaperWeb(deps) {
         keepAnimationDigest: '',
         hasExistingRive: false,
         effect: source.effect && source.effect !== 'rive' ? source.effect : 'still',
+        textEffect: source.textEffect || 'none',
+        previewMode: source.template === 'scene' ? 'pure' : '',
         placement: source.placement || '',
         ornament: source.ornament || '',
         skin: source.skin || 'vintage-cream',
@@ -893,6 +908,7 @@ export function createPaperWeb(deps) {
         if (animField) entry.animation = animField
         if (draft.stateMachine.trim()) entry.stateMachine = draft.stateMachine.trim()
         if (EFFECT_TEMPLATES.includes(draft.template)) entry.effect = draft.effect
+        if (TEXT_EFFECT_TEMPLATES.includes(draft.template)) entry.textEffect = draft.textEffect || 'none'
         if (creating) {
           nextCustom.push(entry)
           nextSelected.push('custom/' + entry.id)
@@ -924,6 +940,9 @@ export function createPaperWeb(deps) {
         if (EFFECT_TEMPLATES.includes(draft.template)) {
           edit.effect = draft.effect
           delete nextOverrides[original.key]
+        }
+        if (TEXT_EFFECT_TEMPLATES.includes(draft.template)) {
+          edit.textEffect = draft.textEffect || 'none'
         }
         nextEdits[original.key] = edit
       }
@@ -1263,11 +1282,23 @@ export function createPaperWeb(deps) {
       const original = !creating ? allItemsOf(catalog).find(i => i.key === current.itemKey) : null
       const { catalog: previewCatalog, item: previewItem } = buildDraftCatalog(catalog, draft, creating)
       const tarot = draft.template === 'tarot'
+      const isScene = draft.template === 'scene'
+      const scenePreviewMode = isScene ? (draft.previewMode || 'pure') : ''
       const previewMarker = tarot && draft.previewCard
         ? marker({ ...previewItem, sample: [draft.previewCard, draft.previewDirection || '正位', '牌面预览', '正式牌义随剧情显示。'] })
-        : marker(previewItem)
+        : isScene
+          ? marker({
+              ...previewItem,
+              sample: scenePreviewMode === 'opener'
+                ? ['第十二章', '退潮之前', '八月十七日 · 北岸灯塔']
+                : scenePreviewMode === 'caption'
+                  ? [draft.sample[0] || previewItem.name || '潮水尽头']
+                  : []
+            })
+          : marker(previewItem)
       const showImage = FIXED_IMAGE_TEMPLATES.includes(draft.template)
       const showEffects = EFFECT_TEMPLATES.includes(draft.template)
+      const showTextEffects = TEXT_EFFECT_TEMPLATES.includes(draft.template)
       const showSkin = INTERACTIVE_TEMPLATES.includes(draft.template)
       const imageSectionTitle = draft.template === 'scene'
         ? '插画图片'
@@ -1281,7 +1312,7 @@ export function createPaperWeb(deps) {
                 ? '表面纹理 / 底图（可选）'
                 : '配图（可选）'
       const imageHint = draft.template === 'scene'
-        ? '每个插画组件对应一张固定图片，上传自己的图片即可替换，也可搭配下方动效。'
+        ? '每个插画组件对应一张固定纯图，绝不在画面上叠字；上传自己的图片即可替换，也可搭配下方画面动效与图下文字特效作章节首页。'
         : tarot
           ? '上传图片只改变牌背。正面按正文中的牌名匹配 78 张韦特塔罗，试翻只用于预览。'
           : draft.template === 'polaroid'
@@ -1302,6 +1333,19 @@ export function createPaperWeb(deps) {
             draft.template === 'scene' && !previewItem.image
               ? h('p', { className: 'pt-mgr-note', style: { textAlign: 'center', margin: '18px 0' } }, '上传一张图片后，此处会显示插画预览')
               : h(Demo, { catalog: previewCatalog, source: previewMarker, plain: false })
+          ),
+          isScene && previewItem.image && h('div', { className: 'pt-mgr-strip', style: { marginTop: '4px' } },
+            [
+              ['pure', '纯图预览'],
+              ['caption', '图下题注'],
+              ['opener', '章节首页预览']
+            ].map(([mode, label]) => h('button', {
+              key: mode,
+              type: 'button',
+              className: 'pt-mgr-btn' + (scenePreviewMode === mode ? ' pt-mgr-btn-pill' : ''),
+              'aria-pressed': scenePreviewMode === mode,
+              onClick: () => setDraft(prev => prev ? { ...prev, previewMode: mode } : prev)
+            }, label))
           ),
           tarot && h('div', { className: 'pt-mgr-actions' },
             h('select', {
@@ -1422,6 +1466,22 @@ export function createPaperWeb(deps) {
                 onChange: e => patchDraft({ stateMachine: e.target.value })
               })
             )
+          ),
+          showTextEffects && h(React.Fragment, null,
+            h('div', { className: 'pt-mgr-sec' }, '文字特效（图下题注与章节首页）'),
+            h('select', {
+              className: 'pt-mgr-select',
+              'aria-label': '文字特效',
+              value: draft.textEffect || 'none',
+              onChange: e => {
+                const nextEffect = e.target.value
+                patchDraft({
+                  textEffect: nextEffect,
+                  ...(nextEffect !== 'none' && draft.previewMode === 'pure' ? { previewMode: 'opener' } : {})
+                })
+              }
+            }, Object.entries(TEXT_EFFECTS).map(([key, label]) => h('option', { key, value: key }, label))),
+            h('p', { className: 'pt-mgr-note' }, '所有文字一律排在插画下方，绝不在图片上叠字；不填字段时仅显示纯图，填 2～3 项时自动按章节首页排版，模型也可用「字效=…」动态切换。')
           ),
           h('div', { className: 'pt-mgr-sec' }, '组件名称'),
           h('input', {
@@ -1762,7 +1822,9 @@ export function createPaperWeb(deps) {
         h('div', { className: 'pt-mgr-preview-box' },
           h(Demo, {
             catalog: { ...catalog, enabled: true, selected: [quickItem.key], off: [] },
-            source: marker(quickItem),
+            source: quickItem.template === 'scene' && quickItem.textEffect && quickItem.textEffect !== 'none' && !(quickItem.sample?.length)
+              ? marker({ ...quickItem, sample: ['第十二章', '退潮之前', '八月十七日 · 北岸灯塔'] })
+              : marker(quickItem),
             plain: false
           })
         ),

@@ -11,10 +11,12 @@ import {
   ART_LIST_TEMPLATES,
   FIXED_IMAGE_TEMPLATES,
   EFFECT_TEMPLATES,
+  TEXT_EFFECT_TEMPLATES,
   INTERACTIVE_TEMPLATES,
   skinOptions,
   EMBLEM_PRESETS,
-  fieldBounds
+  fieldBounds,
+  normalizeTextEffect
 } from './contract.js'
 
 export const PAPER_PACK_FORMAT = 'dsh.paper-theater-pack/1'
@@ -142,7 +144,7 @@ export function readingGroup(data, id, name, files, url, desc = '') {
     }
     if (['float-start', 'float-end'].includes(x.placement)) item.placement = x.placement
     if (t === 'divider') item.ornament = x.ornament === 'wave' ? 'wave' : x.ornament === 'star' ? 'star' : 'line'
-    if (x.effect) {
+    if (x.effect && t !== 'chapter') {
       check(EFFECT_TEMPLATES.includes(t) && Object.hasOwn(effects, x.effect), '未知画面动效')
       item.effect = x.effect
       if (x.effect === 'rive') {
@@ -150,6 +152,11 @@ export function readingGroup(data, id, name, files, url, desc = '') {
         item.rive = url(x.rive)
         if (field(x.stateMachine)) item.stateMachine = x.stateMachine
       }
+    }
+    if (x.textEffect && TEXT_EFFECT_TEMPLATES.includes(t)) {
+      const normalized = normalizeTextEffect(x.textEffect)
+      check(normalized, '未知文字特效：' + x.textEffect)
+      item.textEffect = normalized
     }
     return item
   })

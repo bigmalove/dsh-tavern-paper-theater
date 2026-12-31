@@ -2,7 +2,17 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import { templates, compileReading, splitReading, applyItemEdits, ART_LIST_TEMPLATES, FIXED_IMAGE_TEMPLATES } from '../src/shared/contract.js'
+import {
+  templates,
+  compileReading,
+  splitReading,
+  applyItemEdits,
+  customGroup,
+  ART_LIST_TEMPLATES,
+  FIXED_IMAGE_TEMPLATES,
+  EFFECT_TEMPLATES,
+  TEXT_EFFECT_TEMPLATES
+} from '../src/shared/contract.js'
 import { createPrintsPackManager } from '../src/shared/prints-pack.js'
 import { packPaperTheaterArchive, unpackPaperTheaterArchive, readingGroup, PAPER_PACK_FORMAT } from '../src/shared/pack.js'
 
@@ -61,21 +71,72 @@ test('插画/老照片/明信片统一为单图模式，不再输出候选画面
     groups: [harbor, basic]
   })
   assert.doesNotMatch(compiled.prompt, /可选画面：/)
-  assert.match(compiled.prompt, /【海岸版画｜题注】/)
-  const blocks = splitReading('【海岸版画｜任意剧情题注】\n\n【拍立得｜旧日码头｜潮退之前｜林屿】', compiled, false)
+  assert.match(compiled.prompt, /【海岸版画｜章次或题注\(可选\)｜标题\(可选\)｜副题\(可选\)】/)
+  assert.match(compiled.prompt, /不在图片上叠字/)
+  const blocks = splitReading('【海岸版画】\n\n【海岸版画｜任意剧情题注】\n\n【海岸版画｜第十二章｜退潮之前｜八月十七日 · 北岸灯塔｜字效=烫金流光】\n\n【拍立得｜旧日码头｜潮退之前｜林屿】', compiled, false)
   const hits = blocks.filter(b => b.item)
-  assert.equal(hits.length, 2)
+  assert.equal(hits.length, 4)
   assert.equal(hits[0].show, true)
+  assert.deepEqual(hits[0].fields, [])
+  assert.equal(hits[0].fallback, '海岸版画')
   assert.equal(hits[0].image?.id, 'steps')
   assert.equal(hits[1].show, true)
-  assert.equal(hits[1].image, undefined)
+  assert.deepEqual(hits[1].fields, ['任意剧情题注'])
+  assert.equal(hits[2].show, true)
+  assert.deepEqual(hits[2].fields, ['第十二章', '退潮之前', '八月十七日 · 北岸灯塔'])
+  assert.equal(hits[2].props.textEffect, 'foil')
+  assert.equal(hits[3].show, true)
+  assert.equal(hits[3].image, undefined)
 
-  // 兼容旧存档保存的 artIds
+  // 兼容旧存档保存的 artIds，并支持保存插画默认 textEffect
   const artMap = new Map([['headland', { id: 'headland', name: '北岸灯塔', src: '/assets/headland.webp' }]])
-  const migrated = applyItemEdits([harbor], { 'harbor/coast-etch': { artIds: ['headland'] } }, artMap, () => '')
+  const migrated = applyItemEdits([harbor], { 'harbor/coast-etch': { artIds: ['headland'], textEffect: 'seal' } }, artMap, () => '')
   const migratedScene = migrated[0].items.find(i => i.id === 'coast-etch')
   assert.equal(migratedScene.image?.id, 'headland')
   assert.equal(migratedScene.art, undefined)
+  assert.equal(migratedScene.textEffect, 'seal')
+})
+
+test('移除内置灯塔章首与首字下沉，旧素材包/自建章首按无图纯文字兼容', async () => {
+  assert.ok(!harborManifest.items.some(i => i.template === 'chapter' || i.template === 'dropcap'))
+  assert.ok(!FIXED_IMAGE_TEMPLATES.includes('chapter'))
+  assert.ok(!EFFECT_TEMPLATES.includes('chapter'))
+  assert.deepEqual(TEXT_EFFECT_TEMPLATES, ['scene'])
+
+  // 旧 .dshpt 包中的 chapter 即使声明了 image 与 effect 也能正常解包，并去掉图上叠字底图
+  const webp = await readFile(new URL('../assets/headland.webp', import.meta.url))
+  const legacyReading = {
+    format: 'dsh.paper-theater/1',
+    images: [{ id: 'headland', name: '北岸灯塔', path: 'assets/headland.webp', alt: '北岸灯塔', width: 1280, height: 545 }],
+    items: [
+      { id: 'old-ch', name: '旧章首', template: 'chapter', trigger: '旧章首', image: 'headland', effect: 'mist', sample: ['第一章', '旧梦', '雾港'] },
+      { id: 'new-scene', name: '扉页插画', template: 'scene', trigger: '扉页插画', image: 'headland', textEffect: 'letterpress', sample: [] }
+    ]
+  }
+  const packed = await packPaperTheaterArchive({
+    meta: { format: PAPER_PACK_FORMAT, id: 'legacy-pack', name: '旧包兼容测试', version: '1.0.0' },
+    reading: legacyReading,
+    mediaFiles: new Map([['assets/headland.webp', webp]])
+  })
+  const unpacked = await unpackPaperTheaterArchive({ bytes: packed.bytes, filename: packed.filename })
+  const hydrated = readingGroup(unpacked.reading, unpacked.meta.id, unpacked.meta.name, new Set(['assets/headland.webp']), p => '/' + p)
+  const oldCh = hydrated.items.find(i => i.id === 'old-ch')
+  const newScene = hydrated.items.find(i => i.id === 'new-scene')
+  assert.equal(oldCh.image, undefined)
+  assert.equal(oldCh.effect, undefined)
+  assert.equal(newScene.textEffect, 'letterpress')
+
+  // 旧自建 chapter 组件仍可通过 LEGACY_CHAPTER_BASE 恢复为无图纯文字组件
+  const grp = customGroup([], new Map(), [{
+    id: 'legacy-ch',
+    base: 'coast-heading',
+    template: 'chapter',
+    name: '自建章首',
+    trigger: '自建章首',
+    sample: ['序章', '启程', '清晨']
+  }], () => '')
+  assert.equal(grp.items.length, 1)
+  assert.equal(grp.items[0].image, undefined)
 })
 
 test('内置预制素材包支持按需下载、SHA-256 校验、双源回退与批量清理缓存', async () => {

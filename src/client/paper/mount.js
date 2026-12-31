@@ -254,15 +254,38 @@ export function mountCard(container, initial) {
     let body
     switch (t) {
       case 'chapter':
+        // 旧素材包兼容：纯文字章首，不在图片上叠字。
         body = el('header', null,
-          makeArt(image, item, effect || item.effect || 'still'),
-          el('div', null, el('small', { text: a }), el('h2', { text: b }), el('span', { text: c })))
+          el('div', null,
+            a ? el('small', { text: a }) : null,
+            b ? el('h2', { text: b }) : null,
+            c ? el('span', { text: c }) : null
+          ))
         break
-      case 'scene':
-        body = el('figure', null,
-          makeArt(image, item, effect || item.effect || 'still'),
-          el('figcaption', { text: a }))
+      case 'scene': {
+        const artNode = makeArt(image, item, effect || item.effect || 'still')
+        const textEffect = props.textEffect || item.textEffect || 'none'
+        const cleanFields = fields.map(f => String(f || '').trim()).filter(Boolean)
+        let captionNode = null
+        if (cleanFields.length === 1) {
+          captionNode = el('figcaption', {
+            className: 'pt-scene-typo pt-scene-caption',
+            'data-text-effect': textEffect
+          }, el('span', { className: 'pt-scene-title', text: cleanFields[0] }))
+        } else if (cleanFields.length >= 2) {
+          const [kicker, heading, sub = ''] = cleanFields
+          captionNode = el('figcaption', {
+            className: 'pt-scene-typo pt-scene-opener',
+            'data-text-effect': textEffect
+          },
+            el('small', { className: 'pt-scene-kicker', text: kicker }),
+            el('h2', { className: 'pt-scene-heading', text: heading }),
+            sub ? el('p', { className: 'pt-scene-sub', text: sub }) : null
+          )
+        }
+        body = el('figure', null, artNode, captionNode)
         break
+      }
       case 'aside':
         body = el('aside', null,
           makeArt(image, item, effect || item.effect || 'still'),
@@ -339,6 +362,7 @@ export function mountCard(container, initial) {
         prevFields.every((f, i) => f === block.fields[i])
       const sameProps = JSON.stringify(prevProps || {}) === JSON.stringify(block.props || {})
       const sameDesign = prevItem.skin === block.item.skin && prevItem.emblem === block.item.emblem &&
+        prevItem.textEffect === block.item.textEffect &&
         JSON.stringify([prevItem.labels, prevItem.pins]) === JSON.stringify([block.item.labels, block.item.pins])
       if (prevIdentity === identity && sameDesign && sameFields && sameProps && prevImage === block.image?.src && prevEffect === effect &&
           prevPlacement === block.item.placement && prevOrnament === block.item.ornament &&

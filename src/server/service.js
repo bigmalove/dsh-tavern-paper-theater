@@ -9,10 +9,14 @@ import {
   ART_LIST_TEMPLATES,
   FIXED_IMAGE_TEMPLATES,
   EFFECT_TEMPLATES,
+  TEXT_EFFECT_TEMPLATES,
+  TEXT_EFFECTS,
   INTERACTIVE_TEMPLATES,
+  LEGACY_CHAPTER_BASE,
   skinOptions,
   EMBLEM_PRESETS,
   fieldBounds,
+  normalizeTextEffect,
   compileReading,
   applyItemEdits,
   customGroup
@@ -53,13 +57,11 @@ const DEFAULT_SELECTED = [
   'harbor/secret-telegram',
   'harbor/antique-map',
   'harbor/private-diary',
-  'harbor/coast-heading',
-  'harbor/initial',
   'harbor/bird-note',
   'paper/chapter-rule'
 ]
 
-const HARBOR_DESC = '海岸版画、火漆信封、明信片、船票、密电、航海图、手记、章首与旁注。'
+const HARBOR_DESC = '海岸版画、火漆信封、明信片、船票、密电、航海图、手记与旁注。'
 const BASIC_DESC = '便签、照片、档案袋、报纸、卷轴、怀表、塔罗牌、小票、手机聊天、体征监护仪和排版组件。'
 
 function guessMime(file) {
@@ -234,6 +236,7 @@ export function createStandalonePaperTheater({
       validateShortId(x.id)
       const templateKey = x.template || baseItems.find(i => i.id === x.base)?.template
       const source = baseItems.find(i => (x.base ? i.id === x.base : i.template === templateKey) && i.trigger)
+        || ((templateKey === 'chapter' || x.base === 'coast-heading') ? LEGACY_CHAPTER_BASE : null)
       check(source, '找不到基础模板：' + (x.base || templateKey || ''))
       const bounds = fieldBounds(source.template)
       check(!ids.has(x.id) && field(x.name) && field(x.trigger) &&
@@ -289,6 +292,10 @@ export function createStandalonePaperTheater({
       else if (x.effect && Object.hasOwn(effects, x.effect) && EFFECT_TEMPLATES.includes(source.template) && (x.effect !== 'rive' || item.animation)) {
         item.effect = x.effect
       }
+      if (TEXT_EFFECT_TEMPLATES.includes(source.template)) {
+        const nextTextEffect = normalizeTextEffect(x.textEffect) || normalizeTextEffect(before?.textEffect)
+        if (nextTextEffect) item.textEffect = nextTextEffect
+      }
       custom.push(item)
     }
     return custom
@@ -301,6 +308,7 @@ export function createStandalonePaperTheater({
     for (const [itemKey, x] of Object.entries(rawEdits)) {
       if (!x || typeof x !== 'object') continue
       const source = byKey.get(itemKey)
+      if (!source && previousEdits && Object.hasOwn(previousEdits, itemKey)) continue
       check(source && source.template !== 'dropcap', '无法编辑该组件：' + itemKey)
       const before = previousEdits?.[itemKey]
       const edit = {}
@@ -361,6 +369,11 @@ export function createStandalonePaperTheater({
       if (edit.animation && field(x.stateMachine)) edit.stateMachine = x.stateMachine
       else if (x.effect && Object.hasOwn(effects, x.effect) && EFFECT_TEMPLATES.includes(source.template) && (x.effect !== 'rive' || edit.animation || source.rive)) {
         edit.effect = x.effect
+      }
+      if (TEXT_EFFECT_TEMPLATES.includes(source.template)) {
+        const nextTextEffect = normalizeTextEffect(x.textEffect)
+        if (nextTextEffect) edit.textEffect = nextTextEffect
+        else if (typeof x.textEffect !== 'string' && before?.textEffect && Object.hasOwn(TEXT_EFFECTS, before.textEffect)) edit.textEffect = before.textEffect
       }
       edits[itemKey] = edit
     }
@@ -764,6 +777,9 @@ export function createStandalonePaperTheater({
         } else if (effectiveEffect !== 'rive') {
           out.effect = effectiveEffect
         }
+      }
+      if (TEXT_EFFECT_TEMPLATES.includes(item.template) && item.textEffect && item.textEffect !== 'none' && Object.hasOwn(TEXT_EFFECTS, item.textEffect)) {
+        out.textEffect = item.textEffect
       }
 
       items.push(out)

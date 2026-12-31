@@ -1,6 +1,6 @@
 // 请求汇编、管理页预览与两端阅读器共用的纸上剧场数据契约。
 export const templates = {
-  scene: ['插画', '题注'],
+  scene: ['插画', '章次或题注', '标题', '副题'],
   polaroid: ['互动卡片', '画面说明', '题字', '日期或署名'],
   letter: ['互动卡片', '标题', '信件正文', '落款'],
   postcard: ['互动卡片', '标题', '留言', '署名'],
@@ -28,16 +28,57 @@ export const templates = {
 export const ART_LIST_TEMPLATES = []
 export const FIXED_IMAGE_TEMPLATES = [
   'scene', 'polaroid', 'postcard',
-  'letter', 'chapter', 'aside', 'ticket', 'telegram', 'map', 'diary',
+  'letter', 'aside', 'ticket', 'telegram', 'map', 'diary',
   'archive', 'newspaper', 'scroll', 'watch', 'tarot', 'receipt', 'phone', 'vitals'
 ]
-export const EFFECT_TEMPLATES = ['scene', 'polaroid', 'chapter']
+export const EFFECT_TEMPLATES = ['scene', 'polaroid']
+export const TEXT_EFFECT_TEMPLATES = ['scene']
 export const INTERACTIVE_TEMPLATES = ['letter', 'postcard', 'ticket', 'telegram', 'map', 'diary', 'polaroid', 'archive', 'newspaper', 'scroll', 'watch', 'tarot', 'receipt', 'phone', 'vitals', 'widget']
 
 export const FIELD_BOUNDS = {
+  scene: { min: 0, max: 3 },
   ticket: { min: 3, max: 4 },
   diary: { min: 2, max: 3 }
 }
+
+export const TEXT_EFFECTS = {
+  none: '无（极简纸墨）',
+  letterpress: '活字压印',
+  foil: '烫金流光',
+  ink: '水墨晕染',
+  mist: '雾散浮现',
+  seal: '竖排朱印'
+}
+
+const TEXT_EFFECT_ALIAS_RULES = [
+  ['none', /^(?:none|plain|无|极简|极简纸墨|普通|关闭)$/i],
+  ['letterpress', /letterpress|emboss|压印|活字|凸版|凹印|浮雕/i],
+  ['foil', /foil|gold|gilt|烫金|流光|鎏金|金箔|金属/i],
+  ['ink', /ink|wash|水墨|晕染|墨迹|洇开|宣纸/i],
+  ['mist', /mist|fade|spread|雾散|浮现|舒展|轻雾/i],
+  ['seal', /seal|vertical|stamp|竖排|朱印|印章|书卷|题跋/i]
+]
+
+export function normalizeTextEffect(raw) {
+  const s = String(raw || '').trim()
+  if (!s) return ''
+  if (Object.hasOwn(TEXT_EFFECTS, s)) return s
+  for (const [key, label] of Object.entries(TEXT_EFFECTS)) {
+    if (label === s) return key
+  }
+  for (const [key, pattern] of TEXT_EFFECT_ALIAS_RULES) {
+    if (pattern.test(s)) return key
+  }
+  return ''
+}
+
+export const LEGACY_CHAPTER_BASE = Object.freeze({
+  id: 'coast-heading',
+  template: 'chapter',
+  name: '章首',
+  trigger: '章首',
+  sample: ['第一章', '标题', '题注']
+})
 
 export function fieldBounds(template, item = null) {
   if (template === 'widget' && item && Array.isArray(item.fieldNames) && item.fieldNames.length) {
@@ -143,6 +184,7 @@ const PROP_KEY_MAP = {
 }
 
 const PROP_PATTERN = /^(风格|材质|skin|抬头|机构|header|印章|章|stamp|封条|保密|tape|封印|警示|seal|徽章|纹章|emblem|色调|颜色|accent|票种|副标|副题|副标题|sub|subtitle)\s*[=＝]\s*(.+)$/i
+const SCENE_PROP_PATTERN = /^(字效|文字特效|特效|排版|textEffect)\s*[=＝]\s*(.+)$/i
 
 const WIDGET_EMBLEM_ALIASES = {
   ...EMBLEM_PRESETS,
@@ -189,6 +231,7 @@ export function normalizeWidgetEmblem(raw) {
 
 const INTERACTIVE_SKIN_PROMPT = '互动卡片末尾可按需附可选属性（不写则用默认）：风格按本件列出的名称填写，未列出时可用风格=旧棉纸/牛皮档案/暗夜烫金/现代白卡/羊皮古卷，抬头=…，印章=…，封条=…，徽章=燕鸥/海锚/罗盘/星芒/皇冠/羽翼/花环/无。'
 const WIDGET_SKIN_PROMPT = '自定义小组件末尾可按需附可选属性（不写则用默认）：风格=…（按该组件列出的可选风格填写），抬头=…，印章=…，封条=…，徽章=…。'
+const SCENE_TEXT_PROMPT = '插画支持纯图（只写【触发词】）或在图片下方独立排版文字（不在图片上叠字）：1 项为题注，2～3 项可作章节首页（章次｜标题｜副题）；末尾可按需附 字效=活字压印/烫金流光/水墨晕染/雾散浮现/竖排朱印/无。'
 
 export const effects = { still: '静态', mist: '水墨流光', dust: '浮光微粒', curl: '纸页微弯', rive: 'Rive 动画' }
 
@@ -198,7 +241,7 @@ export const SCENES = [
     title: '第十二楼 · 退潮之前',
     shortTitle: '退潮之前',
     meta: '第 12 楼 · 18:42',
-    text: `【灯塔章首｜第十二章｜退潮之前｜八月十七日 · 北岸灯塔】
+    text: `【海岸版画｜第十二章｜退潮之前｜八月十七日 · 北岸灯塔｜字效=活字压印】
 
 雾散了，灯塔在暮色里亮起。光束扫过栈桥，我看见一个熟悉的背影。那人倚着栏杆，正用鞋尖把一颗石子拨来拨去。
 
@@ -221,14 +264,14 @@ export const SCENES = [
 
 【明信片｜北岸灯塔｜这里的海和你说的一样蓝。如果你还记得那把钥匙，就在退潮前来找我。｜林屿 · 寄自雾港】
 
-【海岸版画｜潮水尽头】`
+【海岸版画】`
   },
   {
     id: 'ch11',
     title: '第十一楼 · 雾中渡口',
     shortTitle: '雾中渡口',
     meta: '第 11 楼 · 17:26',
-    text: `【海岸版画｜雾港渡口】
+    text: `【海岸版画｜第十一章｜雾中渡口｜字效=雾散浮现】
 
 渡口的钟慢了七分钟。卖票的小窗里，老人正把一叠蓝色的船票扎起来，腕上的银链碰着玻璃。
 
@@ -249,9 +292,11 @@ export const SCENES = [
     title: '自定义试写 · 实时换皮',
     shortTitle: '换皮试写',
     meta: '试写沙盒',
-    text: `【章节分隔｜不同世界观的实时换皮】
+    text: `【章节分隔｜插画章节首页与实时换皮】
 
-同一套互动卡片引擎，模型只需在末尾附可选属性，即可随剧情切换材质、抬头、印章、封条与徽章。
+插画可纯图呈现，也可在图片下方搭配特效文字做章节首页；互动卡片则在末尾附可选属性即可随剧情换皮。
+
+【海岸版画｜终章｜潮落灯明｜八月十七日 · 北岸｜字效=竖排朱印】
 
 【火漆信｜午夜邀约｜十二点整，在红厅壁炉旁等我。｜公爵｜风格=暗夜烫金｜徽章=皇冠】
 
@@ -288,6 +333,7 @@ export function compileReading(catalog, preview = false) {
   const conflicts = new Set(), lines = []
   let hasBuiltinInteractive = false
   let hasWidgetInteractive = false
+  let hasScene = false
   for (const group of catalog.groups || []) for (const item of group.items || []) {
     const on = selected.has(item.key) && !off.has(group.id)
     if (item.template === 'dropcap') {
@@ -302,6 +348,7 @@ export function compileReading(catalog, preview = false) {
     }
     if (!on) continue
     active.add(item.key)
+    if (item.template === 'scene') hasScene = true
     if (item.template === 'widget') hasWidgetInteractive = true
     else if (INTERACTIVE_TEMPLATES.includes(item.template)) hasBuiltinInteractive = true
     const syntax = syntaxOf(item)
@@ -309,16 +356,20 @@ export function compileReading(catalog, preview = false) {
       ? '可选风格：' + item.skinPresets.map(p => p.label || p.key).filter(Boolean).join('/')
       : ''
     const materials = Object.hasOwn(PROP_MATERIALS, item.template) ? '本件风格：' + PROP_MATERIALS[item.template].join('/') : ''
-    lines.push([syntax, item.note, materials, widgetSkins, item.art?.length > 1 && '可选画面：' + [...new Set(item.art.map(a => a.name))].join('、')].filter(Boolean).join('  '))
+    const defaultTextEffect = item.template === 'scene' && item.textEffect && item.textEffect !== 'none' && Object.hasOwn(TEXT_EFFECTS, item.textEffect)
+      ? '默认字效：' + TEXT_EFFECTS[item.textEffect]
+      : ''
+    lines.push([syntax, item.note, defaultTextEffect, materials, widgetSkins, item.art?.length > 1 && '可选画面：' + [...new Set(item.art.map(a => a.name))].join('、')].filter(Boolean).join('  '))
   }
   const enabled = preview || catalog.enabled
-  const skinHints = hasBuiltinInteractive
-    ? [INTERACTIVE_SKIN_PROMPT]
-    : (hasWidgetInteractive ? [WIDGET_SKIN_PROMPT] : [])
+  const extraHints = [
+    ...(hasScene ? [SCENE_TEXT_PROMPT] : []),
+    ...(hasBuiltinInteractive ? [INTERACTIVE_SKIN_PROMPT] : (hasWidgetInteractive ? [WIDGET_SKIN_PROMPT] : []))
+  ]
   const prompt = !enabled || !lines.length || conflicts.size ? '' : [
     '纸上剧场',
     '剧情适合时可在正文中另起一段使用以下组件，不必每轮使用。每个组件独占一行，字段写故事实际内容，字段内不写【】、竖线或换行。',
-    ...skinHints,
+    ...extraHints,
     ...lines
   ].join('\n')
   return {
@@ -334,7 +385,20 @@ export function compileReading(catalog, preview = false) {
 }
 
 function peelProps(parts, interactive, item = null) {
-  if (!interactive) return { fields: parts, props: {} }
+  if (!interactive) {
+    if (!TEXT_EFFECT_TEMPLATES.includes(item?.template)) return { fields: parts, props: {} }
+    const props = {}
+    let end = parts.length
+    while (end > 0) {
+      const match = parts[end - 1].match(SCENE_PROP_PATTERN)
+      if (!match) break
+      const normalized = normalizeTextEffect(match[2])
+      if (!normalized) break
+      if (!('textEffect' in props)) props.textEffect = normalized
+      end--
+    }
+    return { fields: parts.slice(0, end), props }
+  }
   const isWidget = item?.template === 'widget' || Object.hasOwn(PROP_MATERIALS, item?.template)
   const props = {}
   let end = parts.length
@@ -385,7 +449,7 @@ export function splitReading(text, compiled, streaming = false) {
     if (line.index > start) result.push({ text: text.slice(start, line.index), start, initial })
     const image = item.image || item.art?.find(a => matches(a, fields[0])) || item.art?.[0]
     const show = compiled.enabled && compiled.active.has(item.key) && (!item.art?.length || Boolean(image))
-    result.push({ item, image, fields, props, raw, start: line.index, show, fallback: fields.join('\n') })
+    result.push({ item, image, fields, props, raw, start: line.index, show, fallback: fields.join('\n') || item.name || word })
     initial = show && item.template === 'chapter' && compiled.initials.has(item.group)
     start = line.index + line[0].length
   }
@@ -477,6 +541,10 @@ export function applyItemEdits(groups, edits, artMap, resolve) {
       } else if (typeof edit.effect === 'string' && Object.hasOwn(effects, edit.effect) && EFFECT_TEMPLATES.includes(item.template)) {
         if (edit.effect !== 'rive' || item.rive) item.effect = edit.effect
       }
+      if (typeof edit.textEffect === 'string' && TEXT_EFFECT_TEMPLATES.includes(item.template)) {
+        const normalized = normalizeTextEffect(edit.textEffect)
+        if (normalized) item.textEffect = normalized
+      }
       return item
     })
   }))
@@ -489,6 +557,7 @@ export function customGroup(baseItems, artMap, entries, resolve) {
   const items = list.map(entry => {
     const templateKey = entry.template || baseItems.find(item => item.id === entry.base)?.template
     const original = baseItems.find(item => (entry.base && item.id === entry.base) || item.template === templateKey)
+      || ((templateKey === 'chapter' || entry.base === 'coast-heading') ? LEGACY_CHAPTER_BASE : null)
     if (!original || !Object.hasOwn(templates, original.template) || original.template === 'dropcap') return null
     const template = original.template
     const { name, trigger, note, aliases, sample } = entry
@@ -562,6 +631,10 @@ export function customGroup(baseItems, artMap, entries, resolve) {
       item.effect = entry.effect && Object.hasOwn(effects, entry.effect) && entry.effect !== 'rive'
         ? entry.effect
         : (original.effect && original.effect !== 'rive' ? original.effect : 'still')
+    }
+    if (TEXT_EFFECT_TEMPLATES.includes(template)) {
+      const normalized = normalizeTextEffect(entry.textEffect)
+      item.textEffect = normalized || original.textEffect || 'none'
     }
     return item
   }).filter(Boolean)
