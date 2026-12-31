@@ -120,15 +120,22 @@ export function readingGroup(data, id, name, files, url, desc = '') {
       const pins = sanitizePins(x.pins)
       if (pins) item.pins = pins
     }
-    if (ART_LIST_TEMPLATES.includes(t)) {
+    if (Array.isArray(x.art) && x.art.length && (ART_LIST_TEMPLATES.includes(t) || FIXED_IMAGE_TEMPLATES.includes(t))) {
+      // 兼容旧版 .dshpt 素材包中的多画面 art 列表；单图项直接视作固定图片。
       const names = new Set()
-      item.art = x.art.map(lookup)
-      item.artIds = [...x.art]
-      for (const image of item.art) for (const label of [image.name, ...image.aliases]) {
+      const artList = x.art.map(lookup)
+      for (const image of artList) for (const label of [image.name, ...image.aliases]) {
         check(!names.has(label), '画面名冲突：' + label)
         names.add(label)
       }
-      check(names.has(x.sample[0]), '示例画面不存在：' + x.id)
+      if (artList.length > 1) {
+        item.art = artList
+        item.artIds = [...x.art]
+        check(names.has(x.sample[0]), '示例画面不存在：' + x.id)
+      } else {
+        item.image = artList[0]
+        item.imageId = x.art[0]
+      }
     } else if (x.image && FIXED_IMAGE_TEMPLATES.includes(t)) {
       item.image = lookup(x.image)
       item.imageId = x.image

@@ -25,137 +25,12 @@
       "alt": "黑顶、红喙、长尾分叉的燕鸥。"
     },
     {
-      "id": "letter",
-      "name": "燕鸥信封",
-      "path": "letter.webp",
-      "width": 760,
-      "height": 411,
-      "alt": "缠着细绳、夹着干花的火漆信。"
-    },
-    {
       "id": "steps",
       "name": "潮水尽头",
       "path": "steps.webp",
       "width": 1120,
       "height": 373,
       "alt": "退潮后露出的石阶通往一只系在岩洞边、点着灯的木船。"
-    },
-    {
-      "id": "lighthouse1",
-      "name": "北岸灯塔",
-      "aliases": [
-        "灯塔",
-        "海岸",
-        "北岸"
-      ],
-      "path": "paper-lighthouse1.webp",
-      "alt": "北岸灯塔",
-      "width": 1050,
-      "height": 625
-    },
-    {
-      "id": "lighthouse2",
-      "name": "北岸灯塔",
-      "aliases": [
-        "灯塔",
-        "海岸",
-        "北岸"
-      ],
-      "path": "paper-lighthouse2.webp",
-      "alt": "北岸灯塔",
-      "width": 1050,
-      "height": 625
-    },
-    {
-      "id": "pier0",
-      "name": "雾港渡口",
-      "aliases": [
-        "渡口",
-        "栈桥",
-        "雾港"
-      ],
-      "path": "paper-pier0.webp",
-      "alt": "雾港渡口",
-      "width": 1050,
-      "height": 625
-    },
-    {
-      "id": "pier1",
-      "name": "雾港渡口",
-      "aliases": [
-        "渡口",
-        "栈桥",
-        "雾港"
-      ],
-      "path": "paper-pier1.webp",
-      "alt": "雾港渡口",
-      "width": 1050,
-      "height": 625
-    },
-    {
-      "id": "pier2",
-      "name": "雾港渡口",
-      "aliases": [
-        "渡口",
-        "栈桥",
-        "雾港"
-      ],
-      "path": "paper-pier2.webp",
-      "alt": "雾港渡口",
-      "width": 1050,
-      "height": 625
-    },
-    {
-      "id": "bookshop0",
-      "name": "海边书店",
-      "aliases": [
-        "书店",
-        "小店",
-        "木屋"
-      ],
-      "path": "paper-bookshop0.webp",
-      "alt": "海边书店",
-      "width": 1050,
-      "height": 625
-    },
-    {
-      "id": "bookshop1",
-      "name": "海边书店",
-      "aliases": [
-        "书店",
-        "小店",
-        "木屋"
-      ],
-      "path": "paper-bookshop1.webp",
-      "alt": "海边书店",
-      "width": 1050,
-      "height": 625
-    },
-    {
-      "id": "bookshop2",
-      "name": "海边书店",
-      "aliases": [
-        "书店",
-        "小店",
-        "木屋"
-      ],
-      "path": "paper-bookshop2.webp",
-      "alt": "海边书店",
-      "width": 1050,
-      "height": 625
-    },
-    {
-      "id": "rain0",
-      "name": "雨夜车窗",
-      "aliases": [
-        "雨夜",
-        "车窗",
-        "窗外"
-      ],
-      "path": "paper-rain0.webp",
-      "alt": "雨夜车窗",
-      "width": 1050,
-      "height": 625
     }
   ],
   "items": [
@@ -168,59 +43,11 @@
         "版画",
         "蚀刻"
       ],
-      "art": [
-        "headland",
-        "steps",
-        "pier0",
-        "bookshop0",
-        "rain0"
-      ],
-      "note": "用于地点首次出现或转场。",
+      "image": "steps",
+      "note": "单图场景插画，可在编辑页上传替换为自己的图片。",
       "sample": [
         "潮水尽头"
       ]
-    },
-    {
-      "id": "lighthouse-night",
-      "name": "灯塔夜景",
-      "template": "scene",
-      "trigger": "灯塔夜景",
-      "aliases": [
-        "夜景",
-        "灯塔"
-      ],
-      "note": "适合黄昏入夜、远望港口或剧情高潮前奏。",
-      "sample": [
-        "北岸灯塔"
-      ],
-      "art": [
-        "lighthouse1",
-        "pier1",
-        "bookshop1",
-        "rain0"
-      ],
-      "effect": "dust"
-    },
-    {
-      "id": "coast-color",
-      "name": "彩色海岸",
-      "template": "scene",
-      "trigger": "彩色海岸",
-      "aliases": [
-        "水彩海岸",
-        "晴海"
-      ],
-      "note": "适合白日晴朗、雨后放晴或温和尾声。",
-      "sample": [
-        "北岸灯塔"
-      ],
-      "art": [
-        "lighthouse2",
-        "pier2",
-        "bookshop2",
-        "rain0"
-      ],
-      "effect": "mist"
     },
     {
       "id": "wax-letter",
@@ -259,17 +86,12 @@
         "sub": "POST CARD",
         "stamp": "雾港"
       },
-      "note": "可复用北岸灯塔、雾港渡口、海边书店作为正面插画。",
+      "note": "正反翻面的互动明信片，可在编辑页上传替换正面画面。",
+      "image": "headland",
       "sample": [
         "北岸灯塔",
         "这里的海和你说的一样蓝。退潮之前，我会在渡口等你。",
         "林屿 · 寄自雾港"
-      ],
-      "art": [
-        "lighthouse2",
-        "pier2",
-        "bookshop2",
-        "rain0"
       ]
     },
     {

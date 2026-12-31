@@ -1,9 +1,9 @@
 // 请求汇编、管理页预览与两端阅读器共用的纸上剧场数据契约。
 export const templates = {
-  scene: ['插画', '画面'],
-  polaroid: ['插画', '画面', '题字', '日期或署名'],
+  scene: ['插画', '题注'],
+  polaroid: ['插画', '画面说明', '题字', '日期或署名'],
   letter: ['互动卡片', '标题', '信件正文', '落款'],
-  postcard: ['互动卡片', '画面', '留言', '署名'],
+  postcard: ['互动卡片', '标题', '留言', '署名'],
   ticket: ['互动卡片', '出发地', '目的地', '时间', '票根线索'],
   telegram: ['互动卡片', '编号', '密文正文', '发件与时间'],
   map: ['互动卡片', '标题', '地点手记'],
@@ -25,8 +25,9 @@ export const templates = {
   dropcap: ['排版组件']
 }
 
-export const ART_LIST_TEMPLATES = ['scene', 'polaroid', 'postcard']
+export const ART_LIST_TEMPLATES = []
 export const FIXED_IMAGE_TEMPLATES = [
+  'scene', 'polaroid', 'postcard',
   'letter', 'chapter', 'aside', 'ticket', 'telegram', 'map', 'diary',
   'archive', 'newspaper', 'scroll', 'watch', 'tarot', 'receipt', 'phone', 'vitals'
 ]
@@ -308,7 +309,7 @@ export function compileReading(catalog, preview = false) {
       ? '可选风格：' + item.skinPresets.map(p => p.label || p.key).filter(Boolean).join('/')
       : ''
     const materials = Object.hasOwn(PROP_MATERIALS, item.template) ? '本件风格：' + PROP_MATERIALS[item.template].join('/') : ''
-    lines.push([syntax, item.note, materials, widgetSkins, item.art?.length && '可选画面：' + [...new Set(item.art.map(a => a.name))].join('、')].filter(Boolean).join('  '))
+    lines.push([syntax, item.note, materials, widgetSkins, item.art?.length > 1 && '可选画面：' + [...new Set(item.art.map(a => a.name))].join('、')].filter(Boolean).join('  '))
   }
   const enabled = preview || catalog.enabled
   const skinHints = hasBuiltinInteractive
@@ -382,8 +383,8 @@ export function splitReading(text, compiled, streaming = false) {
     const { min, max } = fieldBounds(item.template, item)
     if (fields.length < min || fields.length > max || fields.some(f => !f)) continue
     if (line.index > start) result.push({ text: text.slice(start, line.index), start, initial })
-    const image = item.image || item.art?.find(a => matches(a, fields[0]))
-    const show = compiled.enabled && compiled.active.has(item.key) && (!item.art || image)
+    const image = item.image || item.art?.find(a => matches(a, fields[0])) || item.art?.[0]
+    const show = compiled.enabled && compiled.active.has(item.key) && (!item.art?.length || Boolean(image))
     result.push({ item, image, fields, props, raw, start: line.index, show, fallback: fields.join('\n') })
     initial = show && item.template === 'chapter' && compiled.initials.has(item.group)
     start = line.index + line[0].length
@@ -439,19 +440,15 @@ export function applyItemEdits(groups, edits, artMap, resolve) {
       if (edit.labels && typeof edit.labels === 'object') item.labels = { ...(item.labels || {}), ...edit.labels }
       if (Array.isArray(edit.pins)) item.pins = edit.pins
       if (edit.cover) {
-        // 设置了上传封面图后固定为 image 并移除 art，避免提示词列出冲突的候选画面。
+        // 设置了上传封面图后固定为 image 并移除旧 art 候选列表。
         item.image = makeUploadImage(edit.cover, item.sample?.[0], item.name, resolve)
         delete item.art
         item.artIds = []
         item.imageId = ''
         item.coverDigest = edit.cover.digest || ''
-      } else if (ART_LIST_TEMPLATES.includes(item.template) && Array.isArray(edit.artIds) && edit.artIds.length) {
-        item.art = pickArtList(edit.artIds, artMap, item.art)
-        item.artIds = edit.artIds.filter(id => artMap.has(id))
-        delete item.image
-        item.imageId = ''
-        item.coverDigest = ''
       } else if (FIXED_IMAGE_TEMPLATES.includes(item.template) && typeof edit.imageId === 'string') {
+        delete item.art
+        item.artIds = []
         if (edit.imageId && artMap.has(edit.imageId)) {
           item.image = artMap.get(edit.imageId)
           item.imageId = edit.imageId
@@ -459,6 +456,16 @@ export function applyItemEdits(groups, edits, artMap, resolve) {
           delete item.image
           item.imageId = ''
         }
+        item.coverDigest = ''
+      } else if (Array.isArray(edit.artIds) && edit.artIds.length) {
+        // 兼容旧存档保存的 artIds：优先取其中仍有效的单图。
+        const legacyList = pickArtList(edit.artIds, artMap, item.art || [])
+        if (legacyList.length) {
+          item.image = legacyList[0]
+          item.imageId = legacyList[0].id || ''
+        }
+        delete item.art
+        item.artIds = []
         item.coverDigest = ''
       }
       if (edit.animation && EFFECT_TEMPLATES.includes(item.template)) {
@@ -522,16 +529,24 @@ export function customGroup(baseItems, artMap, entries, resolve) {
       item.coverDigest = entry.cover.digest || ''
       item.artIds = []
       item.imageId = ''
-    } else if (ART_LIST_TEMPLATES.includes(template)) {
-      const chosenIds = Array.isArray(entry.artIds) && entry.artIds.length ? entry.artIds : (original.artIds || [])
-      item.art = pickArtList(chosenIds, artMap, original.art || [])
-      item.artIds = chosenIds.filter(artId => artMap.has(artId))
-      item.imageId = ''
-      if (item.art.length && !item.art.some(a => matches(a, item.sample[0]))) {
-        item.sample[0] = item.art[0].name
+    } else if (FIXED_IMAGE_TEMPLATES.includes(template) && typeof entry.imageId === 'string') {
+      item.artIds = []
+      if (entry.imageId && artMap.has(entry.imageId)) {
+        item.image = artMap.get(entry.imageId)
+        item.imageId = entry.imageId
+      } else {
+        item.imageId = ''
       }
+    } else if (Array.isArray(entry.artIds) && entry.artIds.length) {
+      // 兼容旧存档中自建组件的 artIds。
+      const legacyList = pickArtList(entry.artIds, artMap, original.image ? [original.image] : [])
+      if (legacyList.length) {
+        item.image = legacyList[0]
+        item.imageId = legacyList[0].id || ''
+      }
+      item.artIds = []
     } else if (FIXED_IMAGE_TEMPLATES.includes(template)) {
-      const chosenImageId = typeof entry.imageId === 'string' ? entry.imageId : (original.imageId || '')
+      const chosenImageId = original.imageId || ''
       if (chosenImageId && artMap.has(chosenImageId)) {
         item.image = artMap.get(chosenImageId)
         item.imageId = chosenImageId

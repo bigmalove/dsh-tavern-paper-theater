@@ -2,11 +2,12 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import { compileReading, splitReading, FIXED_IMAGE_TEMPLATES } from '../src/shared/contract.js'
+import { compileReading, splitReading, applyItemEdits, ART_LIST_TEMPLATES, FIXED_IMAGE_TEMPLATES } from '../src/shared/contract.js'
 import { createPrintsPackManager } from '../src/shared/prints-pack.js'
-import { packPaperTheaterArchive, unpackPaperTheaterArchive, PAPER_PACK_FORMAT } from '../src/shared/pack.js'
+import { packPaperTheaterArchive, unpackPaperTheaterArchive, readingGroup, PAPER_PACK_FORMAT } from '../src/shared/pack.js'
 
 const harborManifest = JSON.parse(await readFile(new URL('../src/shared/reading.json', import.meta.url), 'utf8'))
+const basicManifest = JSON.parse(await readFile(new URL('../src/shared/basic.json', import.meta.url), 'utf8'))
 
 test('splitReading 保护代码块、流式半截行与正文括号内标记', () => {
   const compiled = compileReading({
@@ -43,6 +44,37 @@ test('.dshpt 打包解包往返校验 integrity 与媒体尺寸', async () => {
   assert.equal(unpacked.meta.id, 'demo-pack')
   assert.equal(unpacked.items.length, 1)
   assert.deepEqual(unpacked.bundleFiles.get('assets/headland.webp'), webp)
+})
+
+test('插画/老照片/明信片统一为单图模式，不再输出候选画面多选池，并兼容旧存档 artIds', () => {
+  assert.deepEqual(ART_LIST_TEMPLATES, [])
+  for (const tpl of ['scene', 'polaroid', 'postcard']) {
+    assert.ok(FIXED_IMAGE_TEMPLATES.includes(tpl))
+  }
+  const harbor = readingGroup(harborManifest, 'harbor', '雾港手记', new Set(harborManifest.images.map(i => i.path)), p => '/assets/' + p)
+  const basic = readingGroup(basicManifest, 'paper', '基础组件', new Set(), p => '/assets/' + p)
+  const compiled = compileReading({
+    enabled: true,
+    selected: ['harbor/coast-etch', 'harbor/postcard', 'paper/polaroid'],
+    off: [],
+    groups: [harbor, basic]
+  })
+  assert.doesNotMatch(compiled.prompt, /可选画面：/)
+  assert.match(compiled.prompt, /【海岸版画｜题注】/)
+  const blocks = splitReading('【海岸版画｜任意剧情题注】\n\n【拍立得｜旧日码头｜潮退之前｜林屿】', compiled, false)
+  const hits = blocks.filter(b => b.item)
+  assert.equal(hits.length, 2)
+  assert.equal(hits[0].show, true)
+  assert.equal(hits[0].image?.id, 'steps')
+  assert.equal(hits[1].show, true)
+  assert.equal(hits[1].image, undefined)
+
+  // 兼容旧存档保存的 artIds
+  const artMap = new Map([['headland', { id: 'headland', name: '北岸灯塔', src: '/assets/headland.webp' }]])
+  const migrated = applyItemEdits([harbor], { 'harbor/coast-etch': { artIds: ['headland'] } }, artMap, () => '')
+  const migratedScene = migrated[0].items.find(i => i.id === 'coast-etch')
+  assert.equal(migratedScene.image?.id, 'headland')
+  assert.equal(migratedScene.art, undefined)
 })
 
 test('内置预制素材包支持按需下载、SHA-256 校验、双源回退与批量清理缓存', async () => {

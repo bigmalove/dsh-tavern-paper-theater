@@ -1,70 +1,5 @@
 {
   "format": "dsh.paper-theater/1",
-  "images": [
-    {
-      "id": "lighthouse2",
-      "name": "北岸灯塔",
-      "aliases": [
-        "灯塔",
-        "海岸",
-        "北岸"
-      ],
-      "path": "paper-lighthouse2.webp",
-      "alt": "北岸灯塔",
-      "width": 1050,
-      "height": 625
-    },
-    {
-      "id": "pier2",
-      "name": "雾港渡口",
-      "aliases": [
-        "渡口",
-        "栈桥",
-        "雾港"
-      ],
-      "path": "paper-pier2.webp",
-      "alt": "雾港渡口",
-      "width": 1050,
-      "height": 625
-    },
-    {
-      "id": "bookshop2",
-      "name": "海边书店",
-      "aliases": [
-        "书店",
-        "小店",
-        "木屋"
-      ],
-      "path": "paper-bookshop2.webp",
-      "alt": "海边书店",
-      "width": 1050,
-      "height": 625
-    },
-    {
-      "id": "rain0",
-      "name": "雨夜车窗",
-      "aliases": [
-        "雨夜",
-        "车窗",
-        "窗外"
-      ],
-      "path": "paper-rain0.webp",
-      "alt": "雨夜车窗",
-      "width": 1050,
-      "height": 625
-    },
-    {
-      "id": "harbor-night",
-      "name": "雾港夜景",
-      "aliases": [
-        "雾港旧照"
-      ],
-      "path": "harbor-night.webp",
-      "alt": "夜雾中的海港码头，海鸥掠过渔船，远处灯塔照亮湿石阶。",
-      "width": 1024,
-      "height": 1024
-    }
-  ],
   "items": [
     {
       "id": "sticky-note",
@@ -96,13 +31,6 @@
         "雾港夜景",
         "白鹭岛，潮退之前。",
         "林屿"
-      ],
-      "art": [
-        "harbor-night",
-        "lighthouse2",
-        "pier2",
-        "bookshop2",
-        "rain0"
       ],
       "effect": "curl"
     },

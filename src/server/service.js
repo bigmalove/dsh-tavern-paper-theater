@@ -47,7 +47,6 @@ const BUILTIN_ASSET_PREFIX = '/api/dsh-tavern/plugin-assets/dsh-tavern-paper-the
 
 const DEFAULT_SELECTED = [
   'harbor/coast-etch',
-  'harbor/lighthouse-night',
   'harbor/wax-letter',
   'harbor/postcard',
   'harbor/ferry-ticket',
@@ -60,7 +59,7 @@ const DEFAULT_SELECTED = [
   'paper/chapter-rule'
 ]
 
-const HARBOR_DESC = '海岸版画、灯塔夜景、火漆信封、明信片、船票、密电、航海图、手记、章首与旁注。'
+const HARBOR_DESC = '海岸版画、火漆信封、明信片、船票、密电、航海图、手记、章首与旁注。'
 const BASIC_DESC = '便签、照片、档案袋、报纸、卷轴、怀表、塔罗牌、小票、手机聊天、体征监护仪和排版组件。'
 
 function guessMime(file) {
@@ -270,14 +269,21 @@ export function createStandalonePaperTheater({
       if (source.template === 'divider' && ['line', 'star', 'wave'].includes(x.ornament)) item.ornament = x.ornament
       const media = await processMedia(x, before, source.template, pending)
       Object.assign(item, media)
-      if (!item.cover && ART_LIST_TEMPLATES.includes(source.template)) {
-        const artIds = x.artIds?.length ? validateArtIds(x.artIds, artMap) : (source.artIds || [])
-        item.artIds = artIds
-        const artList = artIds.map(id => artMap.get(id)).filter(Boolean)
-        check(artList.length && artList.some(a => a.name === x.sample[0] || a.aliases?.includes(x.sample[0])), '请选择已有画面或上传插画')
-      } else if (!item.cover && FIXED_IMAGE_TEMPLATES.includes(source.template) && typeof x.imageId === 'string') {
-        check(!x.imageId || artMap.has(x.imageId), '找不到图片：' + x.imageId)
-        item.imageId = x.imageId
+      if (!item.cover && FIXED_IMAGE_TEMPLATES.includes(source.template)) {
+        if (typeof x.imageId === 'string') {
+          check(!x.imageId || artMap.has(x.imageId), '找不到图片：' + x.imageId)
+          item.imageId = x.imageId
+        } else if (Array.isArray(x.artIds) && x.artIds.length) {
+          const valid = validateArtIds(x.artIds, artMap)
+          item.imageId = valid[0] || ''
+        } else if (typeof before?.imageId === 'string' && (!before.imageId || artMap.has(before.imageId))) {
+          item.imageId = before.imageId
+        } else {
+          item.imageId = ''
+        }
+        if (source.template === 'scene') {
+          check(Boolean(item.imageId), '请先上传一张插画图片')
+        }
       }
       if (item.animation && field(x.stateMachine)) item.stateMachine = x.stateMachine
       else if (x.effect && Object.hasOwn(effects, x.effect) && EFFECT_TEMPLATES.includes(source.template) && (x.effect !== 'rive' || item.animation)) {
@@ -338,13 +344,19 @@ export function createStandalonePaperTheater({
       edit.aliases = [...new Set([...inputAliases, ...oldTriggers])].filter(a => a && a !== trigger)
       const media = await processMedia(x, before, source.template, pending)
       Object.assign(edit, media)
-      if (!edit.cover && ART_LIST_TEMPLATES.includes(source.template) && Array.isArray(x.artIds) && x.artIds.length) {
-        edit.artIds = validateArtIds(x.artIds, artMap)
-        const artList = edit.artIds.map(id => artMap.get(id)).filter(Boolean)
-        check(artList.some(a => a.name === edit.sample[0] || a.aliases?.includes(edit.sample[0])), '示例画面不在已选画面中')
-      } else if (!edit.cover && FIXED_IMAGE_TEMPLATES.includes(source.template) && typeof x.imageId === 'string') {
-        check(!x.imageId || artMap.has(x.imageId), '找不到图片：' + x.imageId)
-        edit.imageId = x.imageId
+      if (!edit.cover && FIXED_IMAGE_TEMPLATES.includes(source.template)) {
+        if (typeof x.imageId === 'string') {
+          if (x.imageId === '') {
+            check(source.template !== 'scene', '插画组件需要保留或上传一张图片')
+            edit.imageId = ''
+          } else if (x.imageId !== source.imageId) {
+            check(artMap.has(x.imageId), '找不到图片：' + x.imageId)
+            edit.imageId = x.imageId
+          }
+        } else if (Array.isArray(x.artIds) && x.artIds.length) {
+          const valid = validateArtIds(x.artIds, artMap)
+          if (valid.length) edit.imageId = valid[0]
+        }
       }
       if (edit.animation && field(x.stateMachine)) edit.stateMachine = x.stateMachine
       else if (x.effect && Object.hasOwn(effects, x.effect) && EFFECT_TEMPLATES.includes(source.template) && (x.effect !== 'rive' || edit.animation || source.rive)) {
@@ -359,8 +371,8 @@ export function createStandalonePaperTheater({
     const resources = new Map(), issues = []
     const builtImage = file => builtinAssetUrl(file)
     const artMap = collectArtMap([harborManifest, basicManifest], builtImage)
-    const harbor = readingGroup(harborManifest, 'harbor', '雾港手记', new Set(harborManifest.images.map(i => i.path)), builtImage, HARBOR_DESC)
-    const paper = readingGroup(basicManifest, 'paper', '基础组件', new Set(basicManifest.images.map(i => i.path)), builtImage, BASIC_DESC)
+    const harbor = readingGroup(harborManifest, 'harbor', '雾港手记', new Set((harborManifest.images || []).map(i => i.path)), builtImage, HARBOR_DESC)
+    const paper = readingGroup(basicManifest, 'paper', '基础组件', new Set((basicManifest.images || []).map(i => i.path)), builtImage, BASIC_DESC)
     const baseItems = [...harbor.items, ...paper.items]
 
     // 预加载本卡上传的媒体字节为 data URL，供同步函数 applyItemEdits/customGroup 直接引用。
@@ -711,34 +723,31 @@ export function createStandalonePaperTheater({
         if (pins) out.pins = pins
       }
 
-      if (ART_LIST_TEMPLATES.includes(item.template)) {
-        if (item.art?.length) {
-          const artIds = []
-          const seenArtNames = new Set()
-          for (const imgObj of item.art) {
-            const imgId = await registerImage(imgObj)
-            const registered = images.find(i => i.id === imgId)
-            const imgNames = [registered.name, ...(registered.aliases || [])]
-            if (imgNames.some(n => seenArtNames.has(n))) continue
-            imgNames.forEach(n => seenArtNames.add(n))
-            artIds.push(imgId)
-          }
-          check(artIds.length > 0, '插画组件缺少可用画面：' + item.name)
-          out.art = artIds
-          if (!seenArtNames.has(out.sample[0])) {
-            const firstImg = images.find(i => i.id === artIds[0])
-            out.sample[0] = firstImg.name
-          }
-        } else if (item.image) {
-          const overrideName = field(item.sample?.[0]) ? item.sample[0] : item.name
-          const imgId = await registerImage(item.image, overrideName)
-          out.art = [imgId]
-          out.sample[0] = overrideName
-        } else {
+      if (item.art?.length > 1) {
+        const artIds = []
+        const seenArtNames = new Set()
+        for (const imgObj of item.art) {
+          const imgId = await registerImage(imgObj)
+          const registered = images.find(i => i.id === imgId)
+          const imgNames = [registered.name, ...(registered.aliases || [])]
+          if (imgNames.some(n => seenArtNames.has(n))) continue
+          imgNames.forEach(n => seenArtNames.add(n))
+          artIds.push(imgId)
+        }
+        check(artIds.length > 0, '插画组件缺少可用画面：' + item.name)
+        out.art = artIds
+        if (!seenArtNames.has(out.sample[0])) {
+          const firstImg = images.find(i => i.id === artIds[0])
+          out.sample[0] = firstImg.name
+        }
+      } else if (FIXED_IMAGE_TEMPLATES.includes(item.template)) {
+        if (item.image) {
+          out.image = await registerImage(item.image)
+        } else if (item.art?.[0]) {
+          out.image = await registerImage(item.art[0])
+        } else if (item.template === 'scene') {
           throw new Error('插画组件缺少可用画面：' + item.name)
         }
-      } else if (FIXED_IMAGE_TEMPLATES.includes(item.template) && item.image) {
-        out.image = await registerImage(item.image)
       }
 
       if (['float-start', 'float-end'].includes(item.placement)) out.placement = item.placement

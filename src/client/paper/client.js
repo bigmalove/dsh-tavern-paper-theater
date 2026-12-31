@@ -2,7 +2,6 @@ import {
   templates,
   effects,
   SCENES,
-  ART_LIST_TEMPLATES,
   FIXED_IMAGE_TEMPLATES,
   EFFECT_TEMPLATES,
   INTERACTIVE_TEMPLATES,
@@ -10,8 +9,7 @@ import {
   marker,
   syntaxOf,
   summaryOf,
-  compileReading,
-  matches
+  compileReading
 } from '../../shared/contract.js'
 import { renderPreviewDocument } from './mount.js'
 import { tarotDeck } from './tarot-deck.js'
@@ -78,7 +76,6 @@ function serializeCustomForSave(list) {
     if (entry.labels) out.labels = entry.labels
     if (entry.pins) out.pins = entry.pins
     if (entry.cover) out.cover = stripUploadForSave(entry.cover)
-    else if (Array.isArray(entry.artIds) && entry.artIds.length) out.artIds = [...entry.artIds]
     else if (typeof entry.imageId === 'string') out.imageId = entry.imageId
     if (entry.animation) out.animation = stripUploadForSave(entry.animation)
     if (entry.stateMachine) out.stateMachine = entry.stateMachine
@@ -103,7 +100,6 @@ function serializeEditsForSave(edits) {
     if (entry.labels) next.labels = entry.labels
     if (entry.pins) next.pins = entry.pins
     if (entry.cover) next.cover = stripUploadForSave(entry.cover)
-    else if (Array.isArray(entry.artIds) && entry.artIds.length) next.artIds = [...entry.artIds]
     else if (typeof entry.imageId === 'string') next.imageId = entry.imageId
     if (entry.animation) next.animation = stripUploadForSave(entry.animation)
     if (entry.stateMachine) next.stateMachine = entry.stateMachine
@@ -180,9 +176,11 @@ function buildTempId() {
   return 'c-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4)
 }
 
-function cloneItemForDraft(item, artList) {
+function cloneItemForDraft(item) {
   const isCustom = Boolean(item.custom)
   const baseId = isCustom ? item.base : item.id
+  const defaultImageId = typeof item.imageId === 'string' ? item.imageId : ''
+  const defaultImage = item.coverDigest ? null : (item.image || item.art?.[0] || null)
   return {
     key: item.key,
     id: item.id,
@@ -194,8 +192,9 @@ function cloneItemForDraft(item, artList) {
     aliasesText: (item.aliases || []).join('，'),
     note: item.note || '',
     sample: [...(item.sample || [])],
-    artIds: Array.isArray(item.artIds) ? [...item.artIds] : [],
-    imageId: typeof item.imageId === 'string' ? item.imageId : '',
+    imageId: defaultImageId,
+    defaultImageId,
+    defaultImage,
     effect: item.effect || 'still',
     stateMachine: item.stateMachine || '',
     cover: null,
@@ -204,7 +203,6 @@ function cloneItemForDraft(item, artList) {
     animation: null,
     keepAnimationDigest: item.animationDigest || '',
     hasExistingRive: Boolean(item.rive),
-    fallbackArt: item.art || (item.image ? [item.image] : (artList || []).slice(0, 1)),
     placement: item.placement || '',
     ornament: item.ornament || '',
     skin: item.skin || 'vintage-cream',
@@ -243,16 +241,10 @@ function buildDraftCatalog(catalog, draft, creating) {
       focus: [0.5, 0.5],
       src: draft.coverPreview
     }
-  } else if (ART_LIST_TEMPLATES.includes(template)) {
-    const picked = (draft.artIds || []).map(id => artMap.get(id)).filter(Boolean)
-    previewItem.art = picked.length ? picked : (draft.fallbackArt || [])
-    if (previewItem.art.length && !previewItem.art.some(a => matches(a, previewItem.sample[0]))) {
-      previewItem.sample[0] = previewItem.art[0].name
-    }
   } else if (FIXED_IMAGE_TEMPLATES.includes(template)) {
     if (draft.imageId && artMap.has(draft.imageId)) previewItem.image = artMap.get(draft.imageId)
-    else if (draft.imageId === '') delete previewItem.image
-    else if (draft.fallbackArt?.[0]) previewItem.image = draft.fallbackArt[0]
+    else if (draft.imageId && draft.defaultImage) previewItem.image = draft.defaultImage
+    else delete previewItem.image
   }
   if (EFFECT_TEMPLATES.includes(template)) {
     previewItem.effect = draft.effect === 'rive' && !draft.hasExistingRive && !draft.animation ? 'still' : draft.effect
@@ -731,8 +723,9 @@ export function createPaperWeb(deps) {
           aliasesText: '',
           note: '',
           sample: [...(first.sample || [])],
-          artIds: Array.isArray(first.artIds) ? [...first.artIds] : [],
-          imageId: typeof first.imageId === 'string' ? first.imageId : '',
+          imageId: '',
+          defaultImageId: '',
+          defaultImage: null,
           effect: first.effect && first.effect !== 'rive' ? first.effect : 'still',
           stateMachine: '',
           cover: null,
@@ -741,14 +734,13 @@ export function createPaperWeb(deps) {
           animation: null,
           keepAnimationDigest: '',
           hasExistingRive: false,
-          fallbackArt: first.art || (first.image ? [first.image] : (catalog.art || []).slice(0, 1)),
           placement: first.placement || '',
           ornament: first.ornament || '',
           skin: first.skin || 'vintage-cream',
           emblem: first.emblem || ''
         })
       } else {
-        setDraft(cloneItemForDraft(item, catalog.art))
+        setDraft(cloneItemForDraft(item))
       }
       setDraftDirty(false)
       setDraftError('')
@@ -769,8 +761,9 @@ export function createPaperWeb(deps) {
         base: source.id,
         template: source.template,
         sample: [...(source.sample || [])],
-        artIds: Array.isArray(source.artIds) ? [...source.artIds] : [],
-        imageId: typeof source.imageId === 'string' ? source.imageId : '',
+        imageId: '',
+        defaultImageId: '',
+        defaultImage: null,
         cover: null,
         coverPreview: '',
         keepCoverDigest: '',
@@ -778,7 +771,6 @@ export function createPaperWeb(deps) {
         keepAnimationDigest: '',
         hasExistingRive: false,
         effect: source.effect && source.effect !== 'rive' ? source.effect : 'still',
-        fallbackArt: source.art || (source.image ? [source.image] : (catalog.art || []).slice(0, 1)),
         placement: source.placement || '',
         ornament: source.ornament || '',
         skin: source.skin || 'vintage-cream',
@@ -866,10 +858,9 @@ export function createPaperWeb(deps) {
         : draft.keepCoverDigest ? { digest: draft.keepCoverDigest } : undefined
       const animField = draft.animation ? { upload: draft.animation.upload }
         : draft.keepAnimationDigest ? { digest: draft.keepAnimationDigest } : undefined
-      const artMap = new Map((catalog.art || []).map(a => [a.id, a]))
-      if (!coverField && ART_LIST_TEMPLATES.includes(draft.template) && draft.artIds?.length) {
-        const picked = draft.artIds.map(id => artMap.get(id)).filter(Boolean)
-        if (picked.length && !picked.some(a => matches(a, sample[0]))) sample[0] = picked[0].name
+      if (draft.template === 'scene' && !coverField && !draft.imageId) {
+        setDraftError('请先上传一张插画图片')
+        return
       }
 
       const nextCustom = [...(catalog.custom || [])]
@@ -898,7 +889,6 @@ export function createPaperWeb(deps) {
           if (draft.pins) entry.pins = draft.pins
         }
         if (coverField) entry.cover = coverField
-        else if (ART_LIST_TEMPLATES.includes(draft.template)) entry.artIds = [...draft.artIds]
         else if (FIXED_IMAGE_TEMPLATES.includes(draft.template)) entry.imageId = draft.imageId
         if (animField) entry.animation = animField
         if (draft.stateMachine.trim()) entry.stateMachine = draft.stateMachine.trim()
@@ -928,7 +918,6 @@ export function createPaperWeb(deps) {
           if (draft.pins) edit.pins = draft.pins
         }
         if (coverField) edit.cover = coverField
-        else if (ART_LIST_TEMPLATES.includes(draft.template) && draft.artIds?.length) edit.artIds = [...draft.artIds]
         else if (FIXED_IMAGE_TEMPLATES.includes(draft.template)) edit.imageId = draft.imageId
         if (animField) edit.animation = animField
         if (draft.stateMachine.trim()) edit.stateMachine = draft.stateMachine.trim()
@@ -1277,12 +1266,31 @@ export function createPaperWeb(deps) {
       const previewMarker = tarot && draft.previewCard
         ? marker({ ...previewItem, sample: [draft.previewCard, draft.previewDirection || '正位', '牌面预览', '正式牌义随剧情显示。'] })
         : marker(previewItem)
-      const showArtList = ART_LIST_TEMPLATES.includes(draft.template)
-      const showFixedImage = FIXED_IMAGE_TEMPLATES.includes(draft.template)
+      const showImage = FIXED_IMAGE_TEMPLATES.includes(draft.template)
       const showEffects = EFFECT_TEMPLATES.includes(draft.template)
       const showSkin = INTERACTIVE_TEMPLATES.includes(draft.template)
-      const selectedArtIds = new Set(draft.artIds || [])
-      const artChoices = catalog.art || []
+      const imageSectionTitle = draft.template === 'scene'
+        ? '插画图片'
+        : tarot
+          ? '牌背底图（可选）'
+          : draft.template === 'polaroid'
+            ? '照片画面（可选）'
+            : draft.template === 'postcard'
+              ? '正面画面（可选）'
+              : showSkin
+                ? '表面纹理 / 底图（可选）'
+                : '配图（可选）'
+      const imageHint = draft.template === 'scene'
+        ? '每个插画组件对应一张固定图片，上传自己的图片即可替换，也可搭配下方动效。'
+        : tarot
+          ? '上传图片只改变牌背。正面按正文中的牌名匹配 78 张韦特塔罗，试翻只用于预览。'
+          : draft.template === 'polaroid'
+            ? '不上传时使用默认暗房底片；上传图片即可替换为自定义照片。'
+            : draft.template === 'postcard'
+              ? '不上传时使用默认正面；上传图片即可替换为自定义封面。'
+              : showSkin
+                ? '不上传时使用默认纸面材质；上传图片将叠作自定义表面纹理或底图。'
+                : '可选配图；不设图片时按纯文字排版显示。'
       const availableEffects = Object.entries(effects).filter(([key]) =>
         key !== 'rive' || draft.hasExistingRive || Boolean(draft.animation)
       )
@@ -1291,7 +1299,9 @@ export function createPaperWeb(deps) {
         h('div', { className: 'pt-mgr-body' },
           draftError && h('p', { role: 'alert', className: 'pt-mgr-alert' }, draftError),
           h('div', { className: 'pt-mgr-preview-box' },
-            h(Demo, { catalog: previewCatalog, source: previewMarker, plain: false })
+            draft.template === 'scene' && !previewItem.image
+              ? h('p', { className: 'pt-mgr-note', style: { textAlign: 'center', margin: '18px 0' } }, '上传一张图片后，此处会显示插画预览')
+              : h(Demo, { catalog: previewCatalog, source: previewMarker, plain: false })
           ),
           tarot && h('div', { className: 'pt-mgr-actions' },
             h('select', {
@@ -1318,7 +1328,7 @@ export function createPaperWeb(deps) {
                   className: 'pt-mgr-btn' + (draft.template === tpl ? ' pt-mgr-btn-pill' : ''),
                   'aria-pressed': draft.template === tpl,
                   onClick: () => selectTemplate(tpl)
-                }, sampleBase?.name || tpl)
+                }, tpl === 'scene' ? '插画' : (sampleBase?.name || tpl))
               })
             )
           ),
@@ -1332,48 +1342,9 @@ export function createPaperWeb(deps) {
             }, Object.entries(skinOptions(draft.template)).map(([key, label]) => h('option', { key, value: key }, label))),
             h('p', { className: 'pt-mgr-note' }, '模型生成时可随剧情自动切换材质、抬头、印章、封条与徽章，此处仅作为默认兜底。')
           ),
-          (showArtList || showFixedImage) && h(React.Fragment, null,
-            h('div', { className: 'pt-mgr-sec' }, tarot ? '牌背底图（可选）' : showSkin && !showArtList ? '表面纹理 / 底图（可选）' : '画面'),
-            tarot && h('p', { className: 'pt-mgr-note' }, '选图和上传只改变牌背。正面按正文中的牌名匹配韦特塔罗，试翻只用于预览。'),
-            !draft.coverPreview && showArtList && h('div', { className: 'pt-mgr-art-grid' },
-              artChoices.map(art => h('button', {
-                key: art.id,
-                type: 'button',
-                className: 'pt-mgr-art-chip',
-                'aria-pressed': selectedArtIds.has(art.id),
-                onClick: () => {
-                  const next = selectedArtIds.has(art.id)
-                    ? draft.artIds.filter(id => id !== art.id)
-                    : [...draft.artIds, art.id]
-                  if (!next.length) return
-                  const nextSample = [...draft.sample]
-                  const validNames = next.map(id => artChoices.find(a => a.id === id)).filter(Boolean)
-                  if (!validNames.some(a => matches(a, nextSample[0]))) nextSample[0] = validNames[0].name
-                  patchDraft({ artIds: next, sample: nextSample })
-                }
-              },
-                h('img', { src: art.src, alt: art.name }),
-                h('span', null, art.name)
-              ))
-            ),
-            !draft.coverPreview && showFixedImage && h('div', { className: 'pt-mgr-art-grid' },
-              h('button', {
-                type: 'button',
-                className: 'pt-mgr-art-chip',
-                'aria-pressed': draft.imageId === '',
-                onClick: () => patchDraft({ imageId: '' })
-              }, h('span', { style: { padding: '18px 0' } }, tarot ? '默认牌背' : '无图')),
-              artChoices.map(art => h('button', {
-                key: art.id,
-                type: 'button',
-                className: 'pt-mgr-art-chip',
-                'aria-pressed': draft.imageId === art.id,
-                onClick: () => patchDraft({ imageId: art.id })
-              },
-                h('img', { src: art.src, alt: art.name }),
-                h('span', null, art.name)
-              ))
-            ),
+          showImage && h(React.Fragment, null,
+            h('div', { className: 'pt-mgr-sec' }, imageSectionTitle),
+            h('p', { className: 'pt-mgr-note' }, imageHint),
             h('div', { className: 'pt-mgr-actions' },
               h('input', {
                 key: 'cover-' + fileInputKey,
@@ -1387,12 +1358,30 @@ export function createPaperWeb(deps) {
                 type: 'button',
                 className: 'pt-mgr-btn pt-mgr-btn-pill',
                 onClick: () => coverInputRef.current?.click()
-              }, '上传图片'),
+              }, draft.coverPreview ? '替换图片' : '上传图片'),
               draft.coverPreview && h('button', {
                 type: 'button',
                 className: 'pt-mgr-btn',
-                onClick: () => patchDraft({ cover: null, coverPreview: '', keepCoverDigest: '' })
-              }, '清除上传图')
+                onClick: () => patchDraft({
+                  cover: null,
+                  coverPreview: '',
+                  keepCoverDigest: '',
+                  imageId: draft.defaultImageId || ''
+                })
+              }, draft.defaultImageId ? '恢复默认图' : '清除上传图'),
+              !draft.coverPreview && draft.template !== 'scene' && draft.defaultImageId && (
+                draft.imageId
+                  ? h('button', {
+                      type: 'button',
+                      className: 'pt-mgr-btn',
+                      onClick: () => patchDraft({ imageId: '' })
+                    }, '不使用默认图')
+                  : h('button', {
+                      type: 'button',
+                      className: 'pt-mgr-btn',
+                      onClick: () => patchDraft({ imageId: draft.defaultImageId })
+                    }, '恢复默认图')
+              )
             )
           ),
           showEffects && h(React.Fragment, null,
