@@ -54,7 +54,7 @@ const BUILTIN_ASSET_PREFIX = '/api/dsh-tavern/plugin-assets/dsh-tavern-paper-the
 const magicGroup = {
   id: 'harry-potter',
   name: '哈利波特',
-  desc: '十件互动道具与五幅通用场景插画。插画可单独使用，也可在图下添加标题和题注。',
+  desc: '十件互动道具与九幅场景插画，涵盖霍格沃茨校园与通用奇幻场景。插画可单独使用，也可在图下添加标题和题注。',
   items: magicProps.map(item => ({
     ...item,
     group: 'harry-potter',

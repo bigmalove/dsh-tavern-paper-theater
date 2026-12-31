@@ -87,7 +87,11 @@ test('构建、打 ZIP 并从独立安装目录运行纸上剧场：保存、重
   const { card, selected, revision, off } = await rpc('read')
   const magic = (await rpc('read')).groups.find(g => g.id === 'harry-potter')
   const scenes = magic.items.filter(item => item.template === 'scene')
-  assert.equal(scenes.length, 5)
+  assert.equal(scenes.length, 9)
+  for (const name of ['霍格沃茨礼堂', '移动楼梯', '猫头鹰棚', '魁地奇球场']) {
+    const { width, height } = scenes.find(item => item.trigger === name).image
+    assert.equal(width * 3, height * 4)
+  }
   assert.equal(magic.items.filter(item => item.template === 'widget').length, 10)
   const art = (await rpc('read')).art
   for (const item of magic.items) {
