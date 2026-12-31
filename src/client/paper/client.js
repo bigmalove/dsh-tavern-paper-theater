@@ -18,8 +18,8 @@ import { createRenderer } from './render.js'
 import { createWidgetStudio } from './widget-studio.js'
 
 const TEMPLATE_ORDER = [
-  'scene', 'letter', 'postcard', 'ticket', 'telegram', 'map', 'diary',
-  'archive', 'newspaper', 'scroll', 'watch', 'tarot', 'receipt', 'phone', 'vitals', 'polaroid', 'chapter', 'aside', 'note', 'divider', 'quote'
+  'scene', 'letter', 'postcard', 'ticket', 'telegram', 'map', 'diary', 'polaroid',
+  'archive', 'newspaper', 'scroll', 'watch', 'tarot', 'receipt', 'phone', 'vitals', 'chapter', 'aside', 'note', 'divider', 'quote'
 ]
 
 const CATEGORIES = ['插画', '互动卡片', '排版组件']

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import { compileReading, splitReading, applyItemEdits, ART_LIST_TEMPLATES, FIXED_IMAGE_TEMPLATES } from '../src/shared/contract.js'
+import { templates, compileReading, splitReading, applyItemEdits, ART_LIST_TEMPLATES, FIXED_IMAGE_TEMPLATES } from '../src/shared/contract.js'
 import { createPrintsPackManager } from '../src/shared/prints-pack.js'
 import { packPaperTheaterArchive, unpackPaperTheaterArchive, readingGroup, PAPER_PACK_FORMAT } from '../src/shared/pack.js'
 
@@ -53,6 +53,7 @@ test('插画/老照片/明信片统一为单图模式，不再输出候选画面
   }
   const harbor = readingGroup(harborManifest, 'harbor', '雾港手记', new Set(harborManifest.images.map(i => i.path)), p => '/assets/' + p)
   const basic = readingGroup(basicManifest, 'paper', '基础组件', new Set(), p => '/assets/' + p)
+  assert.equal(templates.polaroid[0], '互动卡片')
   const compiled = compileReading({
     enabled: true,
     selected: ['harbor/coast-etch', 'harbor/postcard', 'paper/polaroid'],
