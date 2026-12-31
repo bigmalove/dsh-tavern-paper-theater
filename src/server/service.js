@@ -37,6 +37,7 @@ import { createPaperWidgetStore } from '../shared/widget-store.js'
 import { auditWidgetHtml, buildWidgetTexturePrompt, WIDGET_EMBLEM_PRESETS } from '../shared/widget-prompt.js'
 import { createPrintsPackManager } from '../shared/prints-pack.js'
 import harborManifest from '../shared/reading.json'
+import magicProps from '../shared/harry-potter.json'
 import basicManifest from '../shared/basic.json'
 import printsManifest from '../shared/prints/manifest.json'
 
@@ -48,6 +49,24 @@ const MAX_PENDING_IMPORTS = 8
 const PENDING_IMPORT_TTL_MS = 15 * 60 * 1000
 const MEDIA_KEY_EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' }
 const BUILTIN_ASSET_PREFIX = '/api/dsh-tavern/plugin-assets/dsh-tavern-paper-theater/'
+
+const magicGroup = {
+  id: 'harry-potter',
+  name: '哈利波特',
+  desc: '九件霍格沃茨互动道具。轻触分院帽、展开活点地图，或捕获一枚金色飞贼。',
+  items: magicProps.map(item => ({
+    ...item,
+    group: 'harry-potter',
+    key: 'harry-potter/' + item.id,
+    template: 'widget',
+    widgetId: 'harry-potter/' + item.id,
+    widgetVersion: 1,
+    trigger: item.name,
+    minFields: item.fieldNames.length,
+    skin: item.skinPresets[0].key,
+    emblem: 'crest'
+  }))
+}
 
 const DEFAULT_SELECTED = [
   'harbor/coast-etch',
@@ -503,15 +522,10 @@ export function createStandalonePaperTheater({
 
     const custom = saved?.custom || []
     const edits = saved?.edits || {}
-    const hasStudio = studioGroup.items.length > 0
-    const rawEditable = hasStudio
-      ? [harbor, paper, studioGroup, ...externalGroups]
-      : [harbor, paper, ...externalGroups]
+    const rawEditable = [harbor, paper, magicGroup, ...(studioItems.length ? [studioGroup] : []), ...externalGroups]
     const editedGroups = applyItemEdits(rawEditable, edits, artMap, resolveCustom)
     const customGrp = customGroup(baseItems, artMap, custom, resolveCustom)
-    const groups = hasStudio
-      ? [editedGroups[0], editedGroups[1], customGrp, editedGroups[2], ...editedGroups.slice(3)]
-      : [editedGroups[0], editedGroups[1], customGrp, ...editedGroups.slice(2)]
+    const groups = [...editedGroups.slice(0, 3), customGrp, ...editedGroups.slice(3)]
 
     const choice = saved || { enabled: false, selected: DEFAULT_SELECTED, off: [], overrides: {}, revision: 0 }
     const view = {
@@ -882,6 +896,12 @@ export function createStandalonePaperTheater({
       return await widgetStore.remove(args.id)
     }
     if (op === 'widgetRuntimeHtml') {
+      const builtin = magicGroup.items.find(item => item.widgetId === args.id)
+      if (builtin) {
+        const bytes = await readBuiltinAsset('harry-potter/' + builtin.id + '.txt')
+        check(bytes, '找不到内置道具：' + builtin.name)
+        return { id: builtin.widgetId, version: builtin.widgetVersion, html: bytes.toString('utf8') }
+      }
       const widget = await widgetStore.get(args.id)
       check(widget, '找不到小组件：' + args.id)
       return {
@@ -1057,10 +1077,7 @@ export function createStandalonePaperTheater({
     check(JSON.stringify({ custom, edits }).length <= 1024 * 1024, '本卡清单过大')
     const editedGroups = applyItemEdits(rawEditable, edits, artMap, () => null)
     const customGrp = customGroup(baseItems, artMap, custom, () => null)
-    const hasStudio = editedGroups[2]?.id === 'studio'
-    const groups = hasStudio
-      ? [editedGroups[0], editedGroups[1], customGrp, editedGroups[2], ...editedGroups.slice(3)]
-      : [editedGroups[0], editedGroups[1], customGrp, ...editedGroups.slice(2)]
+    const groups = [...editedGroups.slice(0, 3), customGrp, ...editedGroups.slice(3)]
     const items = groups.flatMap(g => g.items)
     const selected = new Set(args.selected), off = new Set(args.off)
     const overrides = {}

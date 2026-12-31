@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { compileReading, marker, splitReading } from '../src/shared/contract.js'
 import { openZip } from '../src/shared/zip.js'
 import { buildWidgetTexturePrompt } from '../src/shared/widget-prompt.js'
 import { buildAll, installLocal, packZip } from '../build.mjs'
@@ -84,13 +85,35 @@ test('构建、打 ZIP 并从独立安装目录运行纸上剧场：保存、重
   const rpc = (op, args = {}, sessionId = 'a') => callHost(tavern, 'paper-theater:rpc', { sessionId, op, ...args })
   const stop = apply({ tavern })
   const { card, selected, revision, off } = await rpc('read')
-  const changes = { card, selected, revision, off, enabled: true }
+  const magic = (await rpc('read')).groups.find(g => g.id === 'harry-potter')
+  assert.equal(magic.items.length, 9)
+  for (const item of magic.items) {
+    assert.ok(!selected.includes(item.key))
+    assert.ok(!item.html)
+    assert.ok(opened.entries.some(e => e.path === pkg.name + '/assets/harry-potter/' + item.id + '.txt'))
+    const runtime = await rpc('widgetRuntimeHtml', { id: item.widgetId })
+    assert.match(runtime.html, /mountComponent/)
+  }
+  const hat = magic.items[0]
+  const changes = {
+    card, revision, off, enabled: true,
+    selected: [...selected, ...magic.items.map(item => item.key)],
+    edits: { [hat.key]: { trigger: '旧分院帽', skin: 'velvet' } }
+  }
   await rpc('save', changes)
   await assert.rejects(rpc('save', changes), /变更/)
   stop()
   t.after(apply({ tavern }))
 
-  assert.equal((await rpc('read')).enabled, true)
+  const reloaded = await rpc('read')
+  assert.equal(reloaded.enabled, true)
+  const props = reloaded.groups.find(g => g.id === magic.id).items
+  assert.equal(props[0].skin, 'velvet')
+  assert.equal(props[0].trigger, '旧分院帽')
+  const blocks = splitReading(props.map(marker).join('\n'), compileReading(reloaded))
+  assert.deepEqual(blocks.filter(b => b.show).map(b => b.item.key), props.map(item => item.key))
+  assert.match(await sectionDef.text({ gameId: 'a' }), /旧分院帽/)
+  assert.ok(!(await rpc('read', {}, 'b')).selected.includes(hat.key))
   assert.equal(sectionDef.writingReference, true)
   assert.ok(await sectionDef.text({ gameId: 'a' }))
   assert.equal(await sectionDef.text({ gameId: 'b' }), '')

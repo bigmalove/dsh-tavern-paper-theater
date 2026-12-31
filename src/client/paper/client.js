@@ -168,6 +168,7 @@ function previewScenes(catalog) {
     ['雾港六件', ['harbor/wax-letter', 'harbor/ferry-ticket', 'harbor/secret-telegram',
       'harbor/antique-map', 'paper/polaroid', 'harbor/private-diary']],
     ['通用道具', ['paper/archive', 'paper/newspaper', 'paper/scroll', 'paper/watch', 'paper/tarot']],
+    ['哈利波特', items.filter(item => item.group === 'harry-potter').map(item => item.key)],
     ['现代道具', ['paper/receipt', 'paper/phone', 'paper/vitals']]
   ].map(([shortTitle, keys]) => {
     const cards = keys.map(key => items.find(i => i.key === key)).filter(i => i?.sample)
@@ -224,6 +225,7 @@ function buildDraftCatalog(catalog, draft, creating) {
   const artMap = new Map((catalog.art || []).map(a => [a.id, a]))
   const template = draft.template
   const previewItem = {
+    ...(template === 'widget' ? allItemsOf(catalog).find(item => item.key === draft.key) : {}),
     id: draft.id || 'preview',
     group: creating ? 'custom' : draft.group,
     key: creating ? 'custom/preview' : draft.key,
@@ -1155,7 +1157,8 @@ export function createPaperWeb(deps) {
             h('button', {
               type: 'button',
               className: 'pt-mgr-btn pt-mgr-btn-pill',
-              disabled: exportBusy || activeItems.length === 0,
+              disabled: exportBusy || !activeItems.some(item => item.template !== 'widget'),
+              title: '仅导出标准组件，互动小组件随插件提供',
               onClick: () => exportPackFile({ scope: 'selected' })
             }, exportBusy ? '导出中…' : '导出已选 (.dshpt)')
           ),
@@ -1252,10 +1255,10 @@ export function createPaperWeb(deps) {
                     item.template !== 'dropcap' && h('button', {
                       type: 'button',
                       className: 'pt-mgr-btn',
-                      onClick: () => item.template === 'widget'
+                      onClick: () => item.studio
                         ? pushPage({ page: 'studio', widgetId: item.widgetId || item.id })
                         : openItemEditor(item, group.id)
-                    }, item.template === 'widget' ? '工坊' : '编辑')
+                    }, item.studio ? '工坊' : '编辑')
                   )
                 })
               ),
@@ -1264,7 +1267,7 @@ export function createPaperWeb(deps) {
             className: 'pt-mgr-create',
             onClick: () => openItemEditor(null, 'custom')
           }, '＋  新建组件'),
-          group.items.length > 0 && h('div', { className: 'pt-mgr-actions pt-mgr-io-bar' },
+          group.items.some(item => item.template !== 'widget') && h('div', { className: 'pt-mgr-actions pt-mgr-io-bar' },
             h('button', {
               type: 'button',
               className: 'pt-mgr-btn pt-mgr-btn-pill',
@@ -1299,7 +1302,10 @@ export function createPaperWeb(deps) {
       const showImage = FIXED_IMAGE_TEMPLATES.includes(draft.template)
       const showEffects = EFFECT_TEMPLATES.includes(draft.template)
       const showTextEffects = TEXT_EFFECT_TEMPLATES.includes(draft.template)
-      const showSkin = INTERACTIVE_TEMPLATES.includes(draft.template)
+      const skinChoices = draft.template === 'widget'
+        ? (previewItem.skinPresets || []).map(p => [p.key, p.label])
+        : Object.entries(skinOptions(draft.template))
+      const showSkin = INTERACTIVE_TEMPLATES.includes(draft.template) && skinChoices.length > 0
       const imageSectionTitle = draft.template === 'scene'
         ? '插画图片'
         : tarot
@@ -1383,7 +1389,7 @@ export function createPaperWeb(deps) {
               'aria-label': '默认材质风格',
               value: draft.skin || 'vintage-cream',
               onChange: e => patchDraft({ skin: e.target.value })
-            }, Object.entries(skinOptions(draft.template)).map(([key, label]) => h('option', { key, value: key }, label))),
+            }, skinChoices.map(([key, label]) => h('option', { key, value: key }, label))),
             h('p', { className: 'pt-mgr-note' }, '模型生成时可随剧情自动切换材质、抬头、印章、封条与徽章，此处仅作为默认兜底。')
           ),
           showImage && h(React.Fragment, null,
