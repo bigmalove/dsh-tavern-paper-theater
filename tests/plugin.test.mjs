@@ -88,7 +88,7 @@ test('构建、打 ZIP 并从独立安装目录运行纸上剧场：保存、重
   const magic = (await rpc('read')).groups.find(g => g.id === 'harry-potter')
   const scenes = magic.items.filter(item => item.template === 'scene')
   assert.equal(scenes.length, 5)
-  assert.equal(magic.items.filter(item => item.template === 'widget').length, 9)
+  assert.equal(magic.items.filter(item => item.template === 'widget').length, 10)
   const art = (await rpc('read')).art
   for (const item of magic.items) {
     assert.ok(!selected.includes(item.key))
@@ -102,6 +102,9 @@ test('构建、打 ZIP 并从独立安装目录运行纸上剧场：保存、重
     const runtime = await rpc('widgetRuntimeHtml', { id: item.widgetId })
     assert.match(runtime.html, /mountComponent/)
   }
+  const daily = magic.items.find(item => item.id === 'daily-prophet')
+  const edition = await rpc('widgetRuntimeHtml', { id: daily.widgetId })
+  assert.equal(edition.html.match(/data:image\/webp;base64,/g)?.length, 4)
   const hat = magic.items.find(item => item.id === 'sorting-hat')
   const changes = {
     card, revision, off, enabled: true,
@@ -119,6 +122,10 @@ test('构建、打 ZIP 并从独立安装目录运行纸上剧场：保存、重
   assert.equal(props[0].skin, 'velvet')
   assert.equal(props[0].trigger, '旧分院帽')
   const blocks = splitReading(props.map(marker).join('\n'), compileReading(reloaded))
+  const [issue] = splitReading('【预言家日报｜星期二｜猫头鹰罢工｜今晨无人收到信件。｜查一查阁楼。｜风格=银盐黑白】', compileReading(reloaded))
+  assert.equal(issue.item.key, daily.key)
+  assert.deepEqual(issue.fields, ['星期二', '猫头鹰罢工', '今晨无人收到信件。', '查一查阁楼。'])
+  assert.equal(issue.props.skin, 'silver')
   assert.deepEqual(blocks.filter(b => b.show).map(b => b.item.key), props.map(item => item.key))
   for (const scene of scenes) {
     const [block] = splitReading('【' + scene.trigger + '｜第三章｜雾散之前】', compileReading(reloaded))
