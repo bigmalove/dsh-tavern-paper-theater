@@ -110,7 +110,7 @@ test('构建、打 ZIP 并从独立安装目录运行纸上剧场：保存、重
     const { width, height } = scenes.find(item => item.trigger === name).image
     assert.equal(width * 3, height * 4)
   }
-  assert.equal(magic.items.filter(item => item.template === 'widget').length, 22)
+  assert.equal(magic.items.filter(item => item.template === 'widget').length, 25)
   assert.deepEqual(magic.styles, ['hogwarts-library'])
   const marks = magic.items.filter(item => item.ornament)
   assert.equal(marks.length, 6)
@@ -131,6 +131,14 @@ test('构建、打 ZIP 并从独立安装目录运行纸上剧场：保存、重
     assert.ok(opened.entries.some(e => e.path === pkg.name + '/assets/harry-potter/' + item.id + '.txt'))
     const runtime = await rpc('widgetRuntimeHtml', { id: item.widgetId })
     assert.match(runtime.html, /mountComponent/)
+    if (['invisibility-cloak', 'magic-flying-broom', 'hogwarts-house-pin'].includes(item.id)) {
+      const spec = inspectWidgetHtml(runtime.html)
+      for (const key of ['name', 'trigger', 'aliases', 'fieldNames', 'minFields', 'sample', 'skinPresets']) {
+        assert.deepEqual(item[key], spec[key], item.id + ' ' + key)
+      }
+      assert.equal(item.skin, '')
+      assert.equal(item.emblem, 'none')
+    }
   }
   const daily = magic.items.find(item => item.id === 'daily-prophet')
   const edition = await rpc('widgetRuntimeHtml', { id: daily.widgetId })
@@ -167,6 +175,10 @@ test('构建、打 ZIP 并从独立安装目录运行纸上剧场：保存、重
   assert.deepEqual(issue.fields, ['星期二', '猫头鹰罢工', '今晨无人收到信件。', '查一查阁楼。'])
   assert.equal(issue.props.skin, 'silver')
   assert.deepEqual(blocks.filter(b => b.show).map(b => b.item.key), props.map(item => item.key))
+  const shortcuts = splitReading('【隐身衣｜90%】\n【魔法扫帚｜火弩箭｜停驻】\n【学院胸针｜拉文克劳】', compileReading(reloaded))
+  assert.deepEqual(shortcuts.filter(b => b.show).map(b => [b.item.id, ...b.fields]), [
+    ['invisibility-cloak', '90%'], ['magic-flying-broom', '火弩箭', '停驻'], ['hogwarts-house-pin', '拉文克劳']
+  ])
   for (const scene of scenes) {
     const [block] = splitReading('【' + scene.trigger + '｜第三章｜雾散之前】', compileReading(reloaded))
     assert.ok(block.show)

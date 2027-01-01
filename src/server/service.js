@@ -66,10 +66,10 @@ const magicGroup = {
     template: 'widget',
     widgetId: 'harry-potter/' + item.id,
     widgetVersion: 1,
-    trigger: item.name,
+    trigger: item.trigger || item.name,
     minFields: item.minFields ?? item.fieldNames.length,
-    skin: item.skinPresets[0].key,
-    emblem: 'crest'
+    skin: item.defaultSkin || item.skinPresets?.[0]?.key || '',
+    emblem: item.defaultEmblem || 'crest'
   }))
 }
 

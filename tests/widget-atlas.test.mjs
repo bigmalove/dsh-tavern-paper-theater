@@ -1,4 +1,5 @@
 import test from 'node:test'
+import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { readFile } from 'node:fs/promises'
 
@@ -34,10 +35,13 @@ test('哈利波特道具在正文沙盒中绘制和交互', async t => {
     'wanted-notice': ['附页全文'],
     remembrall: ['尚有 3 件未完成'],
     deluminator: ['打开银盖'],
-    'horcrux-locket': ['打开挂坠盒']
+    'horcrux-locket': ['打开挂坠盒'],
+    'invisibility-cloak': ['披上斗篷'],
+    'magic-flying-broom': ['光轮2000，悬浮'],
+    'hogwarts-house-pin': ['格兰芬多 正面']
   }
-  const atlases = ['potion-bottle', 'crystal-ball', 'pensieve', 'time-turner', 'golden-snitch']
-  for (const id of [...atlases, ...Object.keys(actions)]) {
+  const atlases = ['potion-bottle', 'crystal-ball', 'pensieve', 'time-turner', 'golden-snitch', 'invisibility-cloak', 'magic-flying-broom']
+  for (const id of new Set([...atlases, ...Object.keys(actions)])) {
     await t.test(id, async sub => {
       const page = await browser.newPage({ viewport: { width: 390, height: 850 }, reducedMotion: 'reduce' })
       page.setDefaultTimeout(5000)
@@ -70,14 +74,19 @@ test('哈利波特道具在正文沙盒中绘制和交互', async t => {
         })
       }, { item, inlineHtml })
       const frame = await (await page.waitForSelector('iframe')).contentFrame()
-      if (atlases.includes(id)) {
-        await frame.waitForFunction(() => window.drewWebp)
-        return
-      }
+      if (atlases.includes(id)) await frame.waitForFunction(() => window.drewWebp)
+      if (!actions[id]) return
+      if (id === 'hogwarts-house-pin') await frame.locator('img:visible').waitFor()
       for (const name of actions[id]) {
         await frame.getByRole('button', { name }).last().click()
       }
       await page.waitForFunction(() => window.saved && Object.keys(window.saved).length)
+      if (id === 'invisibility-cloak') assert.equal(await page.evaluate(() => window.saved.coverage), 100)
+      if (id === 'magic-flying-broom') assert.equal(await page.evaluate(() => window.saved.flight), '停驻')
+      if (id === 'hogwarts-house-pin') {
+        assert.equal(await page.evaluate(() => window.saved.face), '背面')
+        await frame.locator('img:visible').waitFor()
+      }
     })
   }
 })

@@ -139,6 +139,7 @@ const BUILTIN_THEME_CATEGORIES = Object.freeze({
   'marauder-map': 'browse', 'daily-prophet': 'browse', 'annotated-grimoire': 'browse', 'magical-suitcase': 'browse',
   'golden-snitch': 'operate', 'rune-seal': 'operate', 'time-turner': 'operate', 'ink-diary': 'operate',
   'magic-ticket': 'operate', remembrall: 'operate', deluminator: 'operate', 'monster-book': 'operate',
+  'invisibility-cloak': 'operate', 'magic-flying-broom': 'operate', 'hogwarts-house-pin': 'operate',
   'floo-fireplace': 'operate', 'magical-contract-scroll': 'operate', 'house-gem-hourglasses': 'info',
   'family-status-clock': 'info', 'wanted-notice': 'info'
 })

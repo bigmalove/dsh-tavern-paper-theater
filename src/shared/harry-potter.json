@@ -831,5 +831,68 @@
         "label": "原作"
       }
     ]
+  },
+  {
+    "id": "invisibility-cloak",
+    "name": "隐形斗篷",
+    "aliases": [
+      "隐身衣"
+    ],
+    "fieldNames": [
+      "披覆程度"
+    ],
+    "sample": [
+      "30%"
+    ],
+    "note": "披覆程度填 0% 到 100%。拖动斗篷边缘可逐渐遮住人偶或让它重新显形。",
+    "labels": {},
+    "skinPresets": [],
+    "defaultEmblem": "none"
+  },
+  {
+    "id": "magic-flying-broom",
+    "name": "飞行扫帚",
+    "aliases": [
+      "魔法扫帚"
+    ],
+    "fieldNames": [
+      "扫帚种类",
+      "飞行状态",
+      "朝向",
+      "速度档"
+    ],
+    "minFields": 2,
+    "sample": [
+      "光轮2000",
+      "悬浮",
+      "右",
+      "巡航"
+    ],
+    "note": "种类选光轮2000、光轮2001或火弩箭，状态填停驻或悬浮。朝向选左或右，速度档选轻缓、巡航或疾行。",
+    "labels": {},
+    "skinPresets": [],
+    "defaultEmblem": "none"
+  },
+  {
+    "id": "hogwarts-house-pin",
+    "name": "四大学院徽章",
+    "trigger": "学院徽章",
+    "aliases": [
+      "四大学院徽章",
+      "学院胸针"
+    ],
+    "fieldNames": [
+      "学院",
+      "初始面"
+    ],
+    "minFields": 1,
+    "sample": [
+      "格兰芬多",
+      "正面"
+    ],
+    "note": "学院选格兰芬多、斯莱特林、拉文克劳或赫奇帕奇，初始面可填正面或背面。点按或横拖徽章可翻面。",
+    "labels": {},
+    "skinPresets": [],
+    "defaultEmblem": "none"
   }
 ]
