@@ -13,6 +13,10 @@
 - [单文件 HTML 道具导入](docs/paper-theater.md#35-单文件-html-互动道具)，可直接试用[折笺示例](examples/folded-note.html)
 - 全局自定义物理互动小组件设计工坊（`/paper-widget` Skill + `paper_theater_widget` 门控工具）
 
+## 开发文档
+
+- [互动卡片开发规范（提案）](docs/interactive-cards.md) 涵盖素材分类、角色卡绑定、事件接口、剧情推进与迁移验收。
+
 ## 塔罗抽牌
 
 启用「塔罗牌」后，模型可根据剧情选择一种写法，单独占一行。
