@@ -1,4 +1,5 @@
 import { createWidgetLoader } from './paper/widget-loader.js'
+import { setImageLoader } from './paper/hosted-images.js'
 // 独立纸上剧场插件浏览器端入口（由 build.mjs 打包并外包为 __ModuleLoader__ 模块）。
 import { callHost } from './transport.js'
 import React from 'react'
@@ -406,6 +407,7 @@ export function apply(ctx) {
   }
 
   setPrintLoader(loadPrintBlob)
+  setImageLoader(name => callHost(ui, 'paper-theater:image', { name }))
 
   const callRpc = async (payload, sessionId) => {
     const res = await callHost(ui, 'paper-theater:rpc', { ...(payload || {}), sessionId: sessionId || '' })
@@ -678,6 +680,7 @@ export function apply(ctx) {
   if (typeof ctx.effect === 'function') {
     ctx.effect(() => () => {
       setPrintLoader(null)
+      setImageLoader(null)
       for (const stop of watchedGames.values()) {
         try { stop() } catch {}
       }

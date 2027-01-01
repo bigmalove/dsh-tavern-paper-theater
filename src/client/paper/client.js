@@ -1,4 +1,5 @@
 import { createWidgetLoader } from './widget-loader.js'
+import { isHostedImage, imageSource } from './hosted-images.js'
 import {
   templates,
   effects,
@@ -415,12 +416,26 @@ export function createPaperWeb(deps) {
     )
   }
 
+  function CoverImage({ src, ...props }) {
+    const [image, setImage] = React.useState(null)
+    React.useEffect(() => {
+      if (!isHostedImage(src)) return
+      let active = true
+      imageSource(src).then(data => {
+        if (active) setImage({ src, data })
+      }, () => { if (active) props.onError?.() })
+      return () => { active = false }
+    }, [src])
+    const data = isHostedImage(src) ? (image?.src === src ? image.data : undefined) : src
+    return h('img', { ...props, src: data })
+  }
+
   function Thumb({ item, large = false, onClick }) {
     const cover = makeItemThumb(item)
     const [failed, setFailed] = React.useState('')
     const src = cover && cover !== failed ? cover : templateThumb(item?.template)
     const cls = large ? 'pt-mgr-thumb pt-mgr-thumb-lg' : 'pt-mgr-thumb'
-    const inner = src ? h('img', {
+    const inner = src ? h(CoverImage, {
       src, alt: item?.name || '', decoding: 'async',
       style: src && src === cover && src.startsWith('data:image/svg+xml,')
         ? { objectFit: 'contain', padding: '6px', background: '#fbf3de', boxSizing: 'border-box' }
@@ -1175,7 +1190,7 @@ export function createPaperWeb(deps) {
                   className: 'pt-mgr-btn pt-mgr-btn-pill',
                   disabled: printsBusy,
                   onClick: handleClearPrints
-                }, '清理素材缓存')
+                }, '清理预制底图缓存')
               )
             )
           })(),
@@ -1438,7 +1453,7 @@ export function createPaperWeb(deps) {
                                     if (item.sample) setQuickItem(item)
                                     else openItemAction(item)
                                   }
-                                }, h('img', {
+                                }, h(CoverImage, {
                                   src: cover,
                                   alt: item.name || '',
                                   decoding: 'async',

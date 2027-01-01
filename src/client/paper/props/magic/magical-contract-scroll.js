@@ -2,17 +2,17 @@ import { defineMagic } from './mount.js'
 
 export default defineMagic({
 images: [(__DSH_ART_PREFIX__ + 'harry-potter/magical-contract-scroll-1.webp'), (__DSH_ART_PREFIX__ + 'harry-potter/magical-contract-scroll-2.webp'), (__DSH_ART_PREFIX__ + 'harry-potter/magical-contract-scroll-3.webp'), (__DSH_ART_PREFIX__ + 'harry-potter/magical-contract-scroll-4.webp'), (__DSH_ART_PREFIX__ + 'harry-potter/magical-contract-scroll-5.webp'), (__DSH_ART_PREFIX__ + 'harry-potter/magical-contract-scroll-6.webp'), (__DSH_ART_PREFIX__ + 'harry-potter/magical-contract-scroll-7.webp'), (__DSH_ART_PREFIX__ + 'harry-potter/magical-contract-scroll-8.webp')]
-}, function mountMagicalContractScroll({paperModule,resource,paperScope,listen,images}) {
+}, function mountMagicalContractScroll({paperModule,resource,paperScope,listen,images:atlasImages}) {
 (() => {
 const ASSETS = Object.freeze({
-  paper: (__DSH_ART_PREFIX__ + 'harry-potter/magical-contract-scroll-1.webp'),
-  paperTop: (__DSH_ART_PREFIX__ + 'harry-potter/magical-contract-scroll-2.webp'),
-  paperMid: (__DSH_ART_PREFIX__ + 'harry-potter/magical-contract-scroll-3.webp'),
-  paperBottom: (__DSH_ART_PREFIX__ + 'harry-potter/magical-contract-scroll-4.webp'),
-  topRoller: (__DSH_ART_PREFIX__ + 'harry-potter/magical-contract-scroll-5.webp'),
-  bottomRoller: (__DSH_ART_PREFIX__ + 'harry-potter/magical-contract-scroll-6.webp'),
-  seal: (__DSH_ART_PREFIX__ + 'harry-potter/magical-contract-scroll-7.webp'),
-  pen: (__DSH_ART_PREFIX__ + 'harry-potter/magical-contract-scroll-8.webp')
+  paper: atlasImages[0],
+  paperTop: atlasImages[1],
+  paperMid: atlasImages[2],
+  paperBottom: atlasImages[3],
+  topRoller: atlasImages[4],
+  bottomRoller: atlasImages[5],
+  seal: atlasImages[6],
+  pen: atlasImages[7]
 });
 const trigger = '魔法契约';
 const slots = ['paper','seal','pen','topRoller','bottomRoller','paperMid'];

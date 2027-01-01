@@ -2,8 +2,8 @@ import { defineMagic } from './mount.js'
 
 export default defineMagic({
 images: [(__DSH_ART_PREFIX__ + 'harry-potter/magical-suitcase-1.webp'), (__DSH_ART_PREFIX__ + 'harry-potter/magical-suitcase-2.webp'), (__DSH_ART_PREFIX__ + 'harry-potter/magical-suitcase-3.webp'), (__DSH_ART_PREFIX__ + 'harry-potter/magical-suitcase-4.webp'), (__DSH_ART_PREFIX__ + 'harry-potter/magical-suitcase-5.webp')]
-}, function mountMagicalSuitcase({paperModule,resource,paperScope,listen,images}) {
-const PARTS={"body":(__DSH_ART_PREFIX__ + 'harry-potter/magical-suitcase-1.webp'),"lidOut":(__DSH_ART_PREFIX__ + 'harry-potter/magical-suitcase-2.webp'),"lidIn":(__DSH_ART_PREFIX__ + 'harry-potter/magical-suitcase-3.webp'),"latchLeft":(__DSH_ART_PREFIX__ + 'harry-potter/magical-suitcase-4.webp'),"latchRight":(__DSH_ART_PREFIX__ + 'harry-potter/magical-suitcase-5.webp')};
+}, function mountMagicalSuitcase({paperModule,resource,paperScope,listen,images:atlasImages}) {
+const PARTS={"body":atlasImages[0],"lidOut":atlasImages[1],"lidIn":atlasImages[2],"latchLeft":atlasImages[3],"latchRight":atlasImages[4]};
 function parseSuitcaseFields(f){
  const text=x=>x==null?'':String(x).replace(/\r\n?/g,'\n').trim();
  if(typeof f==='string'){

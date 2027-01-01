@@ -8,7 +8,7 @@
 - 内置雾港手记、基础组件、现代都市组件包与哈利波特组件包，含 14 款基础物理互动道具（含全套 78 张韦特塔罗牌面）
 - 正文行内标记渲染（支持 `【触发词｜…】`，保留纯文本降级、代码块保护与流式安全）
 - 前台故事/剧本/白手套写作参考提示词自动注入（每张人物卡总开关默认关闭）
-- 88 张预制无字 WebP 底图按需下载、SHA-256 校验与浏览器本地缓存
+- 插画、塔罗牌、道具图版与组件文件首次使用时自动下载并校验，另可一键下载 88 张无字预制底图
 - `.dshpt` 素材包导入预览、绑定与导出（持久化于插件数据存储）
 - [单文件 HTML 道具导入](docs/paper-theater.md#35-单文件-html-互动道具)，可直接试用[折笺示例](examples/folded-note.html)
 - 全局自定义物理互动小组件设计工坊（`/paper-widget` Skill + `paper_theater_widget` 门控工具）
@@ -40,6 +40,8 @@ node build.mjs --zip
 
 安装包输出至 `output/dsh-tavern-paper-theater.zip`，在 DSH Tavern「插件管理 → 上传 ZIP 安装」即可启用。
 
+安装包包含插件代码、素材索引和塔罗来源说明。首次使用某个内置素材时，酒馆服务端需要联网，依次尝试 jsDelivr 和 GitHub Raw。通过字节数和 SHA-256 校验后，文件会缓存到插件目录中的 `.media-cache/`。只读安装仍可在线使用。离线时，已缓存的素材可以继续读取。工作台里的预制底图单独管理，未下载时可现场绘制。
+
 ### 2. 直接同步到本机插件目录
 
 ```bash
@@ -52,9 +54,33 @@ node build.mjs --install
 node build.mjs --install /path/to/plugins/dsh-tavern-paper-theater
 ```
 
+## 发布内置素材
+
+插件源码仓库保留 `assets/` 中的源文件。[自动发布工作流](.github/workflows/publish-media-assets.yml) 将分发文件逐个写到 [flizzywine/dsh-tavern 的 media-assets 分支](https://github.com/flizzywine/dsh-tavern/tree/media-assets/paper-theater)。ZIP、本机安装和 npm 包均排除这些图片和组件文件。玩家导入、导出的 `.dshpt` 和工坊作品不会上传。
+
+| 内容 | 分支上的路径 |
+| --- | --- |
+| 雾港手记 | `paper-theater/packs/harbor/` |
+| 基础道具和塔罗 | `paper-theater/packs/paper/` |
+| 哈利波特 | `paper-theater/packs/harry-potter/` |
+| 现代都市 | `paper-theater/packs/modern-urban/` |
+| 预制无字底图 | `paper-theater/prints/` |
+
+1. 在插件仓库的 **Settings → Secrets and variables → Actions** 中配置 `MEDIA_ASSETS_TOKEN`。使用仅对目标仓库有 Contents 读写权限并获准推送 `media-assets` 的令牌。默认的工作流令牌仅用于读取插件仓库。令牌只存放在 GitHub Actions Secret 中。
+2. 修改内置素材后运行 `npm run build`，连同源文件一起提交构建产物。插件仓库 `main` 收到相关变更后自动发布，也可在 Actions 中手动运行 **Publish paper theater media**。首次发布或新增素材时，等工作流成功后再分发新插件。
+3. 每个组件包都有独立的 `manifest.json`。文件名含内容摘要，旧文件保留供历史版本读取。运行时以插件内的完整哈希为准。重复发布相同内容会跳过提交。若主仓库同时有更新导致推送冲突，重新运行工作流即可。
+
+### 维护预制底图
+
+只有修改制版逻辑时才需要运行 `npm run media:prints`，然后重新构建。生成的 WebP 写到 `output/prints/`，清单更新到 `src/shared/prints/manifest.json`。工作流复用分支上已匹配的文件，缺图时调用 Chromium 重绘并严格比对哈希。若渲染环境不同导致摘要不一致，可把清单中缺失的原文件放到 `src/shared/prints/` 随修改提交。独立插件使用 `prints/plugin-manifest.json`，保留主程序的 `prints/manifest.json`。
+
+本地演练可运行 `npm run media:sync -- /path/to/media-assets`。目标须为已检出 `media-assets` 的干净工作区。此命令只校验和写入文件，提交和推送由工作流完成。
+
 ## 开发与校验
 
 ```bash
+npm install             # 安装构建与测试依赖
+npx playwright install chromium  # 浏览器测试和重绘底图需要
 node build.mjs          # 重新构建 lib/index.js 与 client.js
 node build.mjs --check  # 校验产物与源码一致
 npm test                # 运行独立插件测试套件

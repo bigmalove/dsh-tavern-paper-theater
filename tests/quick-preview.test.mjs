@@ -32,7 +32,7 @@ test('快速预览标题栏只提供关闭按钮，魔杖盒和书页随窗口�
         const plugin = factory(name => ({ react: React, 'react-dom': ReactDOM })[name])
         window.openPanel = catalog => plugin.apply({ tavernUi: {
           registerPanel(panel) { createRoot(document.querySelector('main')).render(panel.render({ gameId: 'game' })) },
-          registerTextMarker() {}, callHost: async (_, input) => input.op === 'read' ? catalog : {}
+          registerTextMarker() {}, callHost: async (name, input) => input.op === 'read' ? catalog : window.callPlugin(name, input)
         } })
       } }`, resolveDir: process.cwd() },
     alias: Object.fromEntries(modules.map(name => [name, resolve(name)])), bundle: true, write: false
@@ -46,9 +46,7 @@ test('快速预览标题栏只提供关闭按钮，魔杖盒和书页随窗口�
   await page.route('http://paper.test/', route => route.fulfill({ contentType: 'text/html', body:
     `<!doctype html><style id="dsh-paper-theater-plugin-style">/* 上一版的样式 */</style>
      <style>body{margin:0;font-size:20px}main{max-width:420px;height:100vh;overflow:hidden}</style><main></main>` }))
-  await page.route('**/plugin-assets/dsh-tavern-paper-theater/harry-potter/*', route => route.fulfill({
-    path: local.resolve('../assets/harry-potter/' + route.request().url().split('/').pop())
-  }))
+  await page.exposeFunction('callPlugin', tavern.callHost)
   await page.goto('http://paper.test/')
   await page.addScriptTag({ content: outputFiles[0].text })
   await page.addScriptTag({ path: local.resolve('../client.js') })

@@ -11,6 +11,74 @@ function dependency(name) {
   }
 }
 
+test('托管图片通过 RPC 用于插画、塔罗和原生图版，离线失败时允许重试', async t => {
+  const playwright = dependency('playwright')
+  if (!playwright) return t.skip('浏览器测试需要安装 Playwright 和 Chromium')
+  const { chromium } = local(playwright)
+  const { outputFiles } = await local(dependency('esbuild')).build({
+    stdin: {
+      contents: [
+        "export { setImageLoader } from './src/client/paper/hosted-images.js'",
+        "export { magicProps } from './src/client/paper/props/magic/index.js'",
+        "export { loadTarotFace } from './src/client/paper/tarot-deck.js'",
+        "export { mountCard } from './src/client/paper/mount.js'"
+      ].join('\n'),
+      resolveDir: process.cwd()
+    },
+    bundle: true, write: false, globalName: 'paper', loader: { '.svg': 'text' },
+    define: { __DSH_ART_PREFIX__: JSON.stringify('/assets/') }
+  })
+  const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE })
+  t.after(() => browser.close())
+  const page = await browser.newPage({ reducedMotion: 'reduce' })
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  page.on('request', req => { if (req.url().includes('/assets/')) errors.push(req.url()) })
+  await page.setContent('<main></main><section></section>')
+  await page.addScriptTag({ content: outputFiles[0].text })
+  const loaded = []
+  await page.exposeFunction('loadImage', async name => {
+    loaded.push(name)
+    const bytes = await readFile(new URL('../assets/' + name, import.meta.url))
+    return 'data:image/webp;base64,' + bytes.toString('base64')
+  })
+  page.setDefaultTimeout(5000)
+  await page.evaluate(() => {
+    const root = document.querySelector('main').attachShadow({ mode: 'open' }).appendChild(document.createElement('div'))
+    window.root = root
+    paper.setImageLoader(async () => null)
+    window.card = paper.magicProps.get('daily-prophet')(root, { fields: ['今日', '旧标题', '正文'] })
+    card.update({ fields: ['明日', '新标题', '正文'] })
+  })
+  await page.getByRole('button', { name: '重试' }).waitFor()
+  await page.evaluate(() => paper.setImageLoader(window.loadImage))
+  await page.getByRole('button', { name: '重试' }).click()
+  await page.waitForFunction(() => root.querySelector('h1')?.textContent === '新标题' &&
+    Array.from(root.querySelectorAll('img')).every(image => image.naturalWidth > 0) &&
+    getComputedStyle(root.querySelector('article')).backgroundImage.includes('data:image/webp'))
+  assert.equal(loaded.length, 4)
+  const samples = local('../src/shared/harry-potter.json')
+  for (const id of ['wand-case', 'potion-bottle', 'monster-book']) {
+    await page.evaluate(item => {
+      card.dispose()
+      root.replaceChildren()
+      window.card = paper.magicProps.get(item.id)(root, { fields: item.sample, reducedMotion: true })
+    }, samples.find(item => item.id === id))
+    await page.waitForFunction(() => root.firstElementChild && !root.textContent.includes('图版不可用'))
+  }
+  assert.ok(loaded.includes('harry-potter/wand-case-8.webp'))
+  assert.ok(await page.evaluate(async () => {
+    card.dispose()
+    window.scene = paper.mountCard(document.querySelector('section'), {
+      preview: true, block: { item: { template: 'scene' }, image: { src: '/assets/headland.webp' } }
+    })
+    return (await paper.loadTarotFace('tarot-major-01'))?.naturalWidth > 0
+  }))
+  await page.waitForFunction(() => document.querySelector('section img')?.naturalWidth > 0)
+  await page.evaluate(() => scene.dispose())
+  assert.deepEqual(errors, [])
+})
+
 test('哈利波特道具在正文沙盒中绘制和交互', async t => {
   const playwright = dependency('playwright')
   if (!playwright) return t.skip('浏览器测试需要安装 Playwright 和 Chromium')

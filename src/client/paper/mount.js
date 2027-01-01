@@ -1,4 +1,5 @@
 import { createProgressStore } from './progress.js'
+import { isHostedImage, imageSource } from './hosted-images.js'
 import { cardEvents } from './card-events.js'
 import { compileReading, splitReading, templates, INTERACTIVE_TEMPLATES } from '../../shared/contract.js'
 import { renderFolio } from './folio.js'
@@ -151,8 +152,10 @@ export function mountCard(container, initial) {
   let rootNode = null
   let disposed = false
 
+  let pendingImage
   let progress, events, loading, storageWarning
   function startProgress(options) {
+    pendingImage = null
     progress?.dispose()
     cleanupProp()
     const instance = options.preview || !INTERACTIVE_TEMPLATES.includes(block.item.template) ? null : options.instance
@@ -211,11 +214,25 @@ export function mountCard(container, initial) {
   }
 
   function draw() {
+    cleanupArt()
+    cleanupProp()
+    pendingImage = null
+    const src = block.image?.src
+    if (!isHostedImage(src)) return drawReady(block)
+    if (plain) return drawReady({ ...block, image: { ...block.image, src: '' } })
+    container.textContent = block.image.alt || block.fallback || '正在读取插画…'
+    const task = pendingImage = imageSource(src)
+    task.catch(() => '').then(data => {
+      if (disposed || pendingImage !== task) return
+      pendingImage = null
+      drawReady({ ...block, image: { ...block.image, src: data } })
+    })
+  }
+
+  function drawReady(block) {
     const { item, fields = [], props = {}, image } = block
     const [a = '', b = '', c = ''] = fields
     const t = item.template
-    cleanupArt()
-    cleanupProp()
 
     const propMounter = useOriginal(block) ? mountOriginal : Object.hasOwn(PROP_MOUNTERS, t) ? PROP_MOUNTERS[t] : null
     if (propMounter && INTERACTIVE_TEMPLATES.includes(t)) {

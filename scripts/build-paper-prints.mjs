@@ -1,28 +1,24 @@
 #!/usr/bin/env node
 // 生成纸上剧场全部 14 个内置道具的降档无字预制 WebP 素材（按需手动运行，日常构建仅校验清单）。
-// 用法：
-//   node bin/build-paper-prints.mjs [--out <目录>] [--manifest-only]
-// 默认输出：WebP 写入 <out>（默认 tavern-plugin/lib/paper-theater/prints，供发布至 media-assets 分支），
-// 清单（含完整 64 位 sha256 与文件字节数）同步写入 tavern-plugin/lib/paper-theater/prints/manifest.json。
+// npm run media:prints 更新插件清单。CI 发现缺图时重新绘制，保留已提交的清单。
 import { createHash } from 'node:crypto'
-import { mkdir, readdir, unlink, writeFile } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
 import { chromium } from 'playwright'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
-const DEFAULT_OUT_DIR = path.join(ROOT, 'tavern-plugin/lib/paper-theater/prints')
+const DEFAULT_OUT_DIR = path.join(ROOT, 'output/prints')
 const outArgIdx = process.argv.indexOf('--out')
 const OUT_DIR = outArgIdx >= 0 && process.argv[outArgIdx + 1]
   ? path.resolve(process.argv[outArgIdx + 1])
   : DEFAULT_OUT_DIR
-const MANIFEST_PATH = path.join(ROOT, 'tavern-plugin/lib/paper-theater/prints/manifest.json')
+const MANIFEST_PATH = path.join(ROOT, 'src/shared/prints/manifest.json')
 const OUT_MANIFEST_PATH = path.join(OUT_DIR, 'manifest.json')
-const WORKER_ENTRY = path.join(ROOT, 'tavern-plugin/src/client/paper/props/original/plates-worker.js')
+const WORKER_ENTRY = path.join(ROOT, 'src/client/paper/props/original/plates-worker.js')
 
 const sha256Hex = bytes => createHash('sha256').update(bytes).digest('hex')
-const digest = bytes => sha256Hex(bytes).slice(0, 16)
 
 // 全 14 个内置道具的无字预制清单：按降档分档（1.0x~1.5x）与有损 WebP 压体积，所有动态文字均在客户端叠画。
 const JOBS = [
@@ -288,8 +284,8 @@ try {
         width: layer.width,
         height: layer.height,
         bytes: saved.bytes,
-        sha256: saved.sha256,
-        ...(layer.w ? { w: layer.w, h: layer.h, d: layer.d } : {})
+        ...(layer.w ? { w: layer.w, h: layer.h, d: layer.d } : {}),
+        sha256: saved.sha256
       }
     }
     const meta = { ...exported.meta, ...(job.meta || {}) }
@@ -308,13 +304,14 @@ try {
   await browser.close()
 }
 
-const keepFiles = new Set(['manifest.json', ...[...filesWritten.values()].map(v => v.file)])
-for (const name of await readdir(OUT_DIR)) {
-  if (!keepFiles.has(name)) await unlink(path.join(OUT_DIR, name))
-}
+Object.assign(manifest, {
+  source: 'flizzywine/dsh-tavern@media-assets/paper-theater/prints',
+  totalFiles: filesWritten.size,
+  totalBytes
+})
 const manifestJson = JSON.stringify(manifest, null, 2) + '\n'
 await writeFile(OUT_MANIFEST_PATH, manifestJson)
-if (OUT_MANIFEST_PATH !== MANIFEST_PATH) {
+if (process.argv.includes('--update-manifest') && OUT_MANIFEST_PATH !== MANIFEST_PATH) {
   await mkdir(path.dirname(MANIFEST_PATH), { recursive: true })
   await writeFile(MANIFEST_PATH, manifestJson)
 }

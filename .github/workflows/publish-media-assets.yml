@@ -1,0 +1,66 @@
+name: Publish paper theater media
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'assets/**'
+      - 'src/shared/**'
+      - 'src/client/paper/props/**'
+      - 'scripts/media-assets.mjs'
+      - 'scripts/build-paper-prints.mjs'
+      - 'build.mjs'
+      - 'package.json'
+      - 'lib/index.js'
+      - 'client.js'
+      - '.github/workflows/publish-media-assets.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: paper-theater-media-assets
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Check the bundled file hashes before publishing
+        run: |
+          npm install --no-save --package-lock=false --ignore-scripts
+          npm run build:check
+          node --test tests/media-assets.test.mjs tests/plugin.test.mjs
+      - name: Check out the main repository's media branch
+        uses: actions/checkout@v6
+        with:
+          repository: flizzywine/dsh-tavern
+          ref: media-assets
+          token: ${{ secrets.MEDIA_ASSETS_TOKEN }}
+          path: media-target
+      - name: Rebuild missing prints and verify all packages
+        run: |
+          if [[ "$(node scripts/media-assets.mjs media-target --needs-prints)" == true ]]; then
+            npx --no-install playwright install --with-deps chromium
+            node scripts/build-paper-prints.mjs
+          fi
+          npm run media:sync -- media-target
+      - name: Publish only paper theater files
+        working-directory: media-target
+        run: |
+          git add -- paper-theater/packs paper-theater/prints
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m '自动更新纸上剧场独立素材包'
+          git push origin HEAD:refs/heads/media-assets

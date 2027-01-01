@@ -4,10 +4,12 @@ import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 
 export const PRINTS_SOURCE_LABEL = 'flizzywine/dsh-tavern@media-assets/paper-theater/prints'
-export const PRINTS_SOURCES = Object.freeze([
-  'https://cdn.jsdelivr.net/gh/flizzywine/dsh-tavern@media-assets/paper-theater/prints',
-  'https://raw.githubusercontent.com/flizzywine/dsh-tavern/media-assets/paper-theater/prints'
+export const MEDIA_SOURCES = Object.freeze([
+  'https://cdn.jsdelivr.net/gh/flizzywine/dsh-tavern@media-assets/paper-theater',
+  'https://raw.githubusercontent.com/flizzywine/dsh-tavern/media-assets/paper-theater'
 ])
+
+export const PRINTS_SOURCES = Object.freeze(MEDIA_SOURCES.map(url => url + '/prints'))
 
 const PRINT_FILE_RE = /^[a-z]+-[a-zA-Z0-9]+-[a-f0-9]{16}\.webp$/
 const SHA256_RE = /^[a-f0-9]{64}$/
@@ -36,10 +38,10 @@ function uniqueItemsFromManifest(manifest) {
   return map
 }
 
-async function fetchVerifiedPrint(item, sources, fetchImpl, signal) {
+export async function fetchVerifiedMedia(item, sources, fetchImpl, signal) {
   let lastError = null
   for (const base of sources) {
-    const url = `${base.replace(/\/+$/, '')}/${encodeURIComponent(item.file)}`
+    const url = `${base.replace(/\/+$/, '')}/${item.file.split('/').map(encodeURIComponent).join('/')}`
     const ctrl = new AbortController()
     const onAbort = () => ctrl.abort()
     signal?.addEventListener('abort', onAbort, { once: true })
@@ -182,7 +184,7 @@ export function createPrintsPackManager({
         if (idx >= queue.length) break
         const item = queue[idx]
         try {
-          const bytes = await fetchVerifiedPrint(item, sources, fetchImpl, signal)
+          const bytes = await fetchVerifiedMedia(item, sources, fetchImpl, signal)
           if (signal.aborted) break
           await store.writeBytes(CACHE_KEY(item.file), bytes)
           nextIndex[item.file] = { bytes: bytes.length, sha256: item.sha256 || sha256Hex(bytes) }

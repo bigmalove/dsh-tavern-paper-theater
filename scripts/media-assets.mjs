@@ -1,0 +1,160 @@
+// 构建与发布共用一份文件清单。路径相对主仓库 media-assets 分支的 paper-theater/。
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { lstat, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
+import path from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import scenes from '../src/shared/magic-scenes.js'
+import { tarotDeck } from '../src/shared/tarot.js'
+
+const root = fileURLToPath(new URL('..', import.meta.url))
+const assets = path.join(root, 'assets')
+const prints = path.join(root, 'src/shared/prints')
+const generated = path.join(root, 'output/prints')
+const sha = bytes => createHash('sha256').update(bytes).digest('hex')
+const json = async file => JSON.parse(await readFile(path.join(root, 'src/shared', file), 'utf8'))
+const serialize = obj => Buffer.from(JSON.stringify(obj, null, 2) + '\n')
+const info = file => lstat(file).catch(err => {
+  if (err.code === 'ENOENT') return null
+  throw err
+})
+
+export async function mediaCatalog() {
+  const files = {}
+  const harbor = new Set((await json('reading.json')).images.map(img => img.path))
+  const required = [...harbor, ...scenes.images.map(img => img.path), 'tarot-sources.txt',
+    ...tarotDeck.map(card => 'art-' + card.key + '.webp'),
+    ...['dial', 'diary', 'map', 'scroll', 'seal', 'watch'].map(name => 'art-' + name + '.webp')]
+  // 新组件包沿用 assets/<包名>/ 和 src/shared/<包名>.json 的约定即可。
+  const groups = new Set(['harry-potter', 'modern-urban'])
+  for (const entry of await readdir(assets, { withFileTypes: true })) {
+    if (entry.isDirectory() && entry.name !== 'prints' && /^[a-z0-9-]+$/.test(entry.name) &&
+        (await info(path.join(root, 'src/shared', entry.name + '.json')))?.isFile()) groups.add(entry.name)
+  }
+  for (const group of groups) {
+    for (const item of await json(group + '.json')) required.push(group + '/' + item.id + '.txt')
+  }
+  const magic = path.join(root, 'src/client/paper/props/magic')
+  for (const name of await readdir(magic)) {
+    if (!name.endsWith('.js')) continue
+    const source = await readFile(path.join(magic, name), 'utf8')
+    for (const match of source.matchAll(/__DSH_ART_PREFIX__\s*\+\s*['"]([^'"]+)["']/g)) required.push(match[1])
+  }
+  // 只收录内置素材，忽略本地预览、用户导出包和临时文件。
+  const names = await readdir(assets, { recursive: true })
+  for (const rel of names.map(name => name.split(path.sep).join('/')).sort()) {
+    if (rel.startsWith('prints/')) continue
+    if (!/^(?:[a-z0-9-]+\/)?[a-z0-9-]+\.webp$/.test(rel) && !required.includes(rel)) continue
+    if (!/^(?:[a-z0-9-]+\/)?[a-z0-9-]+\.(txt|webp)$/.test(rel)) throw new Error('非法素材路径 ' + rel)
+    const file = path.join(assets, rel)
+    if (!(await lstat(file)).isFile()) throw new Error('素材必须为普通文件 ' + rel)
+    const data = await readFile(file)
+    if (!data.length) throw new Error('空素材 ' + rel)
+    const pack = rel.includes('/') ? rel.split('/')[0] : harbor.has(rel) ? 'harbor' : 'paper'
+    const sha256 = sha(data)
+    const name = path.basename(rel).replace('.', '-' + sha256.slice(0, 16) + '.')
+    files[rel] = { file: 'packs/' + pack + '/' + name, bytes: data.length, sha256 }
+  }
+  for (const rel of required) if (!Object.hasOwn(files, rel)) throw new Error('缺少内置素材 ' + rel)
+  return files
+}
+
+function verify(bytes, meta) {
+  if (bytes.length !== meta.bytes || sha(bytes) !== meta.sha256) throw new Error('字节数或 SHA-256 不匹配 ' + meta.file)
+}
+
+export async function printCatalog(dir = prints) {
+  const manifest = JSON.parse(await readFile(path.join(dir, 'manifest.json'), 'utf8'))
+  const layers = new Map()
+  for (const entry of Object.values(manifest.entries)) {
+    for (const layer of Object.values(entry.layers)) {
+      const { file, bytes, sha256 } = layer
+      if (!/^[a-z]+-[a-zA-Z0-9]+-[a-f0-9]{16}\.webp$/.test(file) || !Number.isSafeInteger(bytes) || bytes < 1 ||
+          !/^[a-f0-9]{64}$/.test(sha256) || !file.endsWith('-' + sha256.slice(0, 16) + '.webp')) {
+        throw new Error('无效预制图记录 ' + file)
+      }
+      const prior = layers.get(file)
+      if (prior && (prior.bytes !== bytes || prior.sha256 !== sha256)) throw new Error('预制图记录冲突 ' + file)
+      layers.set(file, layer)
+    }
+  }
+  if (!layers.size) throw new Error('预制图清单为空')
+  for (const layer of layers.values()) {
+    const src = path.join(dir, layer.file)
+    const stat = await info(src)
+    if (stat && !stat.isFile()) throw new Error('预制图必须为普通文件 ' + layer.file)
+    if (stat) verify(await readFile(src), layer)
+  }
+  return { manifest, layers }
+}
+
+// 先校验所有输入，再更新清单。保留旧版插件引用的文件及分支上其他项目的目录。
+export async function syncMedia(checkout, printDir = prints) {
+  const git = (...args) => execFileSync('git', args, { cwd: checkout, encoding: 'utf8' }).trim()
+  if (git('rev-parse', '--show-prefix') || git('branch', '--show-current') !== 'media-assets') {
+    throw new Error('目标必须是独立的 media-assets 分支工作区根目录')
+  }
+  if (git('status', '--porcelain')) throw new Error('目标工作区有未提交的修改')
+  const files = await mediaCatalog()
+  const { manifest, layers } = await printCatalog(printDir)
+  const out = path.join(checkout, 'paper-theater')
+  const writes = new Map()
+  const packs = new Map()
+  const dirs = new Set([out, path.join(out, 'prints'), path.join(out, 'packs')])
+  for (const [rel, meta] of Object.entries(files)) {
+    const pack = meta.file.split('/')[1]
+    dirs.add(path.join(out, 'packs', pack))
+    if (!packs.has(pack)) packs.set(pack, {})
+    packs.get(pack)[rel] = meta
+  }
+  for (const dir of dirs) {
+    const stat = await info(dir)
+    if (stat && !stat.isDirectory()) throw new Error('非法素材目录 ' + dir)
+  }
+  async function plan(rel, source, meta) {
+    const dest = path.join(out, rel)
+    const stat = await info(dest)
+    if (stat && !stat.isFile()) throw new Error('非法素材文件 ' + rel)
+    if (stat && meta) {
+      verify(await readFile(dest), meta)
+      return
+    }
+    if (!Buffer.isBuffer(source) && !(await info(source))?.isFile()) {
+      throw new Error('缺少与清单匹配的素材 ' + rel + '，请检查制版环境或提供对应的原文件')
+    }
+    const bytes = Buffer.isBuffer(source) ? source : await readFile(source)
+    if (meta) verify(bytes, meta)
+    if (!stat || !(await readFile(dest)).equals(bytes)) writes.set(dest, bytes)
+  }
+  for (const [rel, meta] of Object.entries(files)) await plan(meta.file, path.join(assets, rel), meta)
+  for (const layer of layers.values()) {
+    const original = path.join(printDir, layer.file)
+    const source = await info(original) ? original : path.join(generated, layer.file)
+    await plan('prints/' + layer.file, source, layer)
+  }
+  for (const [pack, entries] of packs) {
+    await plan('packs/' + pack + '/manifest.json', serialize({ version: 1, pack, entries }))
+  }
+  // 主程序保留的 manifest.json 可能还包含独立插件未使用的旧图层。
+  await plan('prints/plugin-manifest.json', serialize(manifest))
+  for (const [dest, bytes] of writes) {
+    await mkdir(path.dirname(dest), { recursive: true })
+    await writeFile(dest, bytes)
+  }
+  return { packs: [...packs.keys()], assets: Object.keys(files).length, prints: layers.size, changed: writes.size }
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  const [target, option] = process.argv.slice(2)
+  if (!target || (option && option !== '--needs-prints')) throw new Error('用法 npm run media:sync -- <media-assets 工作区>')
+  if (option) {
+    const { layers } = await printCatalog()
+    const missing = []
+    for (const file of layers.keys()) {
+      if (!await info(path.join(target, 'paper-theater/prints', file)) && !await info(path.join(prints, file))) missing.push(file)
+    }
+    console.log(missing.length > 0)
+  } else {
+    console.log(await syncMedia(path.resolve(target)))
+  }
+}

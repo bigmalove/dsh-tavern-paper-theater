@@ -12,7 +12,7 @@
   },
   "files": [
     "lib",
-    "assets",
+    "assets/tarot-sources.txt",
     "skills",
     "client.js",
     "cordis.patch.yml",
@@ -20,6 +20,10 @@
     "LICENSE"
   ],
   "dependencies": {},
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "playwright": "1.58.2"
+  },
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
@@ -37,6 +41,8 @@
   "scripts": {
     "build": "node build.mjs",
     "build:check": "node build.mjs --check",
+    "media:sync": "node scripts/media-assets.mjs",
+    "media:prints": "node scripts/build-paper-prints.mjs --update-manifest",
     "pack:zip": "node build.mjs --zip",
     "install:local": "node build.mjs --install",
     "test": "node --test tests/*.test.mjs"

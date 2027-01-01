@@ -8,6 +8,7 @@ import { compileReading, marker, splitReading } from '../src/shared/contract.js'
 import { openZip } from '../src/shared/zip.js'
 import { buildWidgetTexturePrompt, buildWidgetDesignPrompt, inspectWidgetHtml } from '../src/shared/widget-prompt.js'
 import { buildAll, installLocal, packZip } from '../build.mjs'
+import { mediaCatalog } from '../scripts/media-assets.mjs'
 import { callHost } from '../src/client/transport.js'
 import { createTransport } from '../src/server/transport.js'
 
@@ -65,6 +66,15 @@ test('构建、打 ZIP 并从独立安装目录运行纸上剧场：保存、重
 
   const plugin = join(dir, pkg.name)
   await installLocal(plugin)
+  assert.deepEqual(opened.entries.filter(e => e.path.includes('/assets/')).map(e => e.path), [pkg.name + '/assets/tarot-sources.txt'])
+  const catalog = await mediaCatalog()
+  const sources = new Map(Object.entries(catalog).map(([rel, meta]) => [meta.file, rel]))
+  const requests = []
+  t.mock.method(globalThis, 'fetch', async url => {
+    const rel = sources.get(url.split('/paper-theater/')[1])
+    requests.push(rel)
+    return rel ? new Response(await readFile(new URL('../assets/' + rel, import.meta.url))) : new Response('', { status: 404 })
+  })
   const { apply } = await import(pathToFileURL(join(plugin, 'lib/index.js')))
   const storage = createMemoryPluginData()
   let sectionDef, widgetTool, skillDir, playerAction
@@ -94,12 +104,18 @@ test('构建、打 ZIP 并从独立安装目录运行纸上剧场：保存、重
   const { card, selected, revision, off } = await rpc('read')
   const magic = (await rpc('read')).groups.find(g => g.id === 'harry-potter')
   const urban = (await rpc('read')).groups.find(g => g.id === 'modern-urban')
+  assert.deepEqual(requests, [])
+  const getImage = name => callHost(tavern, 'paper-theater:image', { name })
+  assert.equal(await getImage('../headland.webp'), null)
+  assert.equal(await getImage('modern-urban/pen-signature.txt'), null)
+  assert.equal(await getImage('art-tarot-major-00.webp'), 'data:image/webp;base64,' + (await readFile(new URL('../assets/art-tarot-major-00.webp', import.meta.url))).toString('base64'))
+  assert.deepEqual(requests, ['art-tarot-major-00.webp'])
   assert.ok(urban)
   assert.equal(urban.items.length, 25)
   assert.equal(urban.name, '现代都市')
   for (const item of urban.items) {
     assert.equal(item.template, 'widget')
-    assert.ok(opened.entries.some(e => e.path === pkg.name + '/assets/modern-urban/' + item.id + '.txt'))
+    assert.ok(catalog[item.widgetId + '.txt'])
     const runtime = await rpc('widgetRuntimeHtml', { id: item.widgetId })
     assert.match(runtime.html, /paper-theater-widget/)
     assert.equal(runtime.id, item.widgetId)
@@ -119,7 +135,8 @@ test('构建、打 ZIP 并从独立安装目录运行纸上剧场：保存、重
     assert.ok(!selected.includes(item.key))
     if (item.template === 'scene') {
       assert.ok(art.some(image => image.src === item.image.src))
-      assert.ok(opened.entries.some(e => e.path === pkg.name + '/assets/' + item.image.src.split(pkg.name + '/').pop()))
+      const name = item.image.src.split(pkg.name + '/').pop()
+      assert.match(await getImage(name), /^data:image[/]webp;base64,/)
       continue
     }
     assert.ok(!item.html)
@@ -128,7 +145,7 @@ test('构建、打 ZIP 并从独立安装目录运行纸上剧场：保存、重
       continue
     }
     assert.equal(item.template, 'widget')
-    assert.ok(opened.entries.some(e => e.path === pkg.name + '/assets/harry-potter/' + item.id + '.txt'))
+    assert.ok(catalog[item.widgetId + '.txt'])
     const runtime = await rpc('widgetRuntimeHtml', { id: item.widgetId })
     assert.match(runtime.html, /mountComponent/)
     if (['invisibility-cloak', 'magic-flying-broom', 'hogwarts-house-pin'].includes(item.id)) {

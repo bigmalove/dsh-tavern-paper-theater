@@ -1,4 +1,5 @@
 import { tarotDeck } from '../../shared/tarot.js'
+import { imageSource } from './hosted-images.js'
 export { tarotDeck, tarotFace, drawnCard } from '../../shared/tarot.js'
 
 // 每张牌有正、逆两个等概率结果。舍弃不足一整组的尾数，避免取模偏差。
@@ -16,6 +17,8 @@ export function drawTarot(random = globalThis.crypto) {
 export async function loadTarotFace(key) {
   if (!key || typeof __DSH_ART_PREFIX__ !== 'string') return null
   const face = new Image()
-  face.src = __DSH_ART_PREFIX__ + 'art-' + key + '.webp'
+  const source = await imageSource(__DSH_ART_PREFIX__ + 'art-' + key + '.webp').catch(() => null)
+  if (!source) return null
+  face.src = source
   return face.decode().then(() => face, () => null)
 }

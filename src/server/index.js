@@ -1,6 +1,7 @@
 // 独立纸上剧场插件服务端入口。
 import { prepareTarotAction } from '../shared/tarot.js'
 import { createTransport } from './transport.js'
+import { createAssetReader } from './hosted-assets.js'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -55,6 +56,11 @@ export function apply(ctx) {
   }
 
   const store = createPluginDataAdapter(tavern)
+  const readAsset = createAssetReader({
+    catalog: __DSH_BUILTIN_MEDIA__,
+    readBundled: readBuiltinAssetSafe,
+    cacheDir: path.join(PLUGIN_ROOT, '.media-cache')
+  })
   const paper = createStandalonePaperTheater({
     store,
     cardFor: async sessionId => {
@@ -68,7 +74,7 @@ export function apply(ctx) {
     generateImage: typeof tavern.generateImage === 'function'
       ? input => tavern.generateImage(input)
       : null,
-    readBuiltinAsset: readBuiltinAssetSafe
+    readBuiltinAsset: file => file.startsWith('prints/') ? readBuiltinAssetSafe(file) : readAsset(file)
   })
 
   async function notifyCatalogChanged(sessionId) {
@@ -85,6 +91,11 @@ export function apply(ctx) {
   // 1) 主 RPC：读写配置、导入确认、全局小组件库 CRUD 与纹理生图
   if (typeof tavern.handle === 'function') {
     const handle = createTransport(tavern, keep)
+    keep(handle('paper-theater:image', async ({ name }) => {
+      if (typeof name !== 'string' || !name.endsWith('.webp')) return null
+      const bytes = await readAsset(name)
+      return bytes ? 'data:image/webp;base64,' + bytes.toString('base64') : null
+    }))
     // 只返回已提交正文的标记索引，不传出变量、原始正文或角色卡内容。
     keep(handle('paper-theater:markers', async ({ sessionId, turn }) => {
       if (!sessionId || !Number.isSafeInteger(turn) || turn < 1 || typeof tavern.getTurn !== 'function') return null
