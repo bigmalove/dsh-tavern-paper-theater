@@ -452,5 +452,384 @@
         "label": "青灰晚刊"
       }
     ]
+  },
+  {
+    "id": "magical-letter",
+    "name": "魔法信",
+    "aliases": [
+      "魔法信件"
+    ],
+    "fieldNames": [
+      "信件类型",
+      "收件人",
+      "正文",
+      "落款"
+    ],
+    "sample": [
+      "入学通知",
+      "诺拉·芬奇小姐",
+      "请于九月一日上午十一时前往九又四分之三站台。若有人问起你手中的第二张车票，请不要交给他。",
+      "霍格沃茨副校长室"
+    ],
+    "note": "拆开封蜡阅读来信，信件类型可填通知或吼叫信。",
+    "labels": {},
+    "skinPresets": [
+      {
+        "key": "ivory",
+        "label": "象牙羊皮"
+      },
+      {
+        "key": "satin",
+        "label": "绛红缎纹"
+      },
+      {
+        "key": "navy",
+        "label": "靛蓝棉麻"
+      },
+      {
+        "key": "moss",
+        "label": "松绿压革"
+      },
+      {
+        "key": "reed",
+        "label": "茶褐竹帘"
+      }
+    ]
+  },
+  {
+    "id": "ink-diary",
+    "name": "回信日记",
+    "aliases": [
+      "墨迹日记"
+    ],
+    "fieldNames": [
+      "日记名",
+      "提问",
+      "回信"
+    ],
+    "sample": [
+      "无名氏的日记",
+      "你也错过了那班列车吗？",
+      "没有。我一直坐在你对面。"
+    ],
+    "note": "写下问题，等墨迹消退后读回信。",
+    "labels": {},
+    "skinPresets": [
+      {
+        "key": "noir",
+        "label": "夜墨 · 磨砂皮"
+      },
+      {
+        "key": "oxblood",
+        "label": "绛红 · 菱格压革"
+      },
+      {
+        "key": "linen",
+        "label": "麦秆 · 亚麻布"
+      },
+      {
+        "key": "indigo",
+        "label": "远青 · 浪纹和纸"
+      },
+      {
+        "key": "walnut",
+        "label": "胡桃 · 刻木板"
+      }
+    ]
+  },
+  {
+    "id": "magic-ticket",
+    "name": "魔法车票",
+    "aliases": [],
+    "fieldNames": [
+      "始发站",
+      "终点站",
+      "站台与时间",
+      "票号"
+    ],
+    "sample": [
+      "国王十字站",
+      "霍格沃茨",
+      "9¾ 站台 · 11:00",
+      "A 09374"
+    ],
+    "note": "沿虚线撕下票根。",
+    "labels": {},
+    "skinPresets": [
+      {
+        "key": "vellum",
+        "label": "酒红 · 棉浆羊皮纸"
+      },
+      {
+        "key": "indigo",
+        "label": "靛蓝 · 银线布纹纸"
+      },
+      {
+        "key": "astral",
+        "label": "星云 · 冷箔珠光纸"
+      },
+      {
+        "key": "jade",
+        "label": "翡翠 · 竹纤维水印纸"
+      }
+    ]
+  },
+  {
+    "id": "annotated-grimoire",
+    "name": "批注魔法书",
+    "aliases": [
+      "手批藏书"
+    ],
+    "fieldNames": [
+      "书名",
+      "印刷正文",
+      "手写批注",
+      "隐藏线索"
+    ],
+    "sample": [
+      "高级魔药制作",
+      "将瞌睡豆切成薄片，取汁入锅。",
+      "切成薄片→用银刀的侧面碾碎",
+      "看一眼这页纸的水印。"
+    ],
+    "note": "翻开书页查看批注与线索，批注可写成“原文→改法”。",
+    "labels": {},
+    "skinPresets": [
+      {
+        "key": "calf",
+        "label": "犊皮"
+      },
+      {
+        "key": "linen",
+        "label": "亚麻"
+      },
+      {
+        "key": "marble",
+        "label": "云纹"
+      },
+      {
+        "key": "vellum",
+        "label": "羊皮纸"
+      },
+      {
+        "key": "oak",
+        "label": "橡木"
+      }
+    ]
+  },
+  {
+    "id": "house-gem-hourglasses",
+    "name": "宝石沙漏",
+    "aliases": [
+      "四院宝石沙漏"
+    ],
+    "fieldNames": [
+      "标题",
+      "四组学院名:积分",
+      "积分上限"
+    ],
+    "sample": [
+      "霍格沃茨学院杯",
+      "格兰芬多:365；赫奇帕奇:248；拉文克劳:312；斯莱特林:193",
+      "500"
+    ],
+    "note": "用分号分隔四组学院积分，上限填正整数。",
+    "labels": {},
+    "skinPresets": [
+      {
+        "key": "classic",
+        "label": "原作"
+      }
+    ]
+  },
+  {
+    "id": "family-status-clock",
+    "name": "归处钟",
+    "aliases": [
+      "韦斯莱家的归处钟"
+    ],
+    "fieldNames": [
+      "钟名",
+      "人名:状态",
+      "五种状态",
+      "题注"
+    ],
+    "sample": [
+      "韦斯莱家的归处钟",
+      "莫莉:在家；金妮:学校；亚瑟:路上；比尔:失踪；罗恩:生命危险",
+      "在家、学校、路上、失踪、生命危险",
+      "只要有人没回来，壁炉里的火就不熄。"
+    ],
+    "note": "用分号分隔成员，状态须取自顿号分隔的五种刻度。",
+    "labels": {},
+    "skinPresets": [
+      {
+        "key": "classic",
+        "label": "原作"
+      }
+    ],
+    "minFields": 3
+  },
+  {
+    "id": "wand-case",
+    "name": "魔杖盒",
+    "aliases": [
+      "奥利凡德魔杖盒"
+    ],
+    "fieldNames": [
+      "持有人",
+      "木材",
+      "杖芯",
+      "长度与柔韧度",
+      "杖型"
+    ],
+    "sample": [
+      "诺拉·芬奇",
+      "胡桃木",
+      "龙心弦",
+      "十二英寸、偏硬"
+    ],
+    "note": "按冬青木、胡桃木、乌木、橡木、樱桃木或柳木匹配杖型，也可指定杖型=holly、walnut、ebony、oak、cherry 或 willow。",
+    "labels": {},
+    "skinPresets": [
+      {
+        "key": "classic",
+        "label": "原作"
+      }
+    ],
+    "minFields": 4
+  },
+  {
+    "id": "chocolate-frog",
+    "name": "巫师画片",
+    "aliases": [
+      "巧克力蛙画片"
+    ],
+    "fieldNames": [
+      "姓名",
+      "身份",
+      "编号",
+      "传记",
+      "肖像"
+    ],
+    "sample": [
+      "艾薇拉·苔钟",
+      "第七温室的植物学家",
+      "037",
+      "她把雷雨一滴滴移栽进玻璃花盆。开花时，整座温室都听得见海声。",
+      "botanist"
+    ],
+    "note": "翻面读传记。肖像按原画片姓名匹配，新人物可填 botanist、astronomer、potioneer、historian、creature-scholar、artisan。",
+    "labels": {},
+    "skinPresets": [
+      {
+        "key": "classic",
+        "label": "原作"
+      }
+    ],
+    "minFields": 4
+  },
+  {
+    "id": "wanted-notice",
+    "name": "魔法通缉令",
+    "aliases": [
+      "魔法部通缉令"
+    ],
+    "fieldNames": [
+      "姓名",
+      "赏金",
+      "罪名",
+      "线索说明"
+    ],
+    "sample": [
+      "艾德温·雾岬",
+      "1,000 金加隆",
+      "涉嫌携带未经登记的魔法器具穿越边境。",
+      "如有线索，请以猫头鹰密函报送本司。"
+    ],
+    "note": "查看通缉对象、赏金与追捕线索。",
+    "labels": {},
+    "skinPresets": [
+      {
+        "key": "classic",
+        "label": "原作"
+      }
+    ]
+  },
+  {
+    "id": "remembrall",
+    "name": "记忆球",
+    "aliases": [],
+    "fieldNames": [
+      "名称",
+      "待办事项",
+      "隐藏线索"
+    ],
+    "sample": [
+      "记忆球",
+      "归还图书馆的星图；在九点前取走信件；给温室的月光花浇水",
+      "信封藏在天文台那本没有封面的书里。"
+    ],
+    "note": "用分号分隔待办事项，展开纸卷逐项勾选。",
+    "labels": {},
+    "skinPresets": [
+      {
+        "key": "classic",
+        "label": "原作"
+      }
+    ]
+  },
+  {
+    "id": "deluminator",
+    "name": "熄灯器",
+    "aliases": [],
+    "fieldNames": [
+      "标题",
+      "场景旁白",
+      "隐藏文字",
+      "署名"
+    ],
+    "sample": [
+      "第六盏灯",
+      "候车室里，六盏灯照着一张空白的车票。",
+      "沿着灯影往前走，第六步，我会伸手接你。",
+      "守夜人"
+    ],
+    "note": "收起灯光，让隐藏的文字显现。",
+    "labels": {},
+    "skinPresets": [
+      {
+        "key": "classic",
+        "label": "原作"
+      }
+    ],
+    "minFields": 3
+  },
+  {
+    "id": "horcrux-locket",
+    "name": "挂坠盒",
+    "aliases": [
+      "魂器挂坠盒"
+    ],
+    "fieldNames": [
+      "名称",
+      "铭文",
+      "秘密",
+      "状态"
+    ],
+    "sample": [
+      "魂器挂坠盒",
+      "唯有听懂蛇语的人，才知道它在守护什么。",
+      "那枚绿宝石只亮了两次。第二次微光熄灭时，我才发现，盖上的字是写给打开它的人。",
+      "封存 · 青铜与孔雀绿"
+    ],
+    "note": "打开挂坠盒，读出藏在里面的秘密。",
+    "labels": {},
+    "skinPresets": [
+      {
+        "key": "classic",
+        "label": "原作"
+      }
+    ]
   }
 ]

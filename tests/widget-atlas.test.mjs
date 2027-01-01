@@ -10,7 +10,7 @@ function dependency(name) {
   }
 }
 
-test('互动道具在沙盒挂载后实际绘制内嵌 WebP 图集', async t => {
+test('哈利波特道具在正文沙盒中绘制和交互', async t => {
   const playwright = dependency('playwright')
   if (!playwright) return t.skip('浏览器测试需要安装 Playwright 和 Chromium')
   const { chromium } = local(playwright)
@@ -22,12 +22,28 @@ test('互动道具在沙盒挂载后实际绘制内嵌 WebP 图集', async t => 
   const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE })
   t.after(() => browser.close())
   const items = local('../src/shared/harry-potter.json')
-  for (const id of ['potion-bottle', 'crystal-ball', 'pensieve', 'time-turner', 'golden-snitch']) {
+  const actions = {
+    'magical-letter': ['启封'],
+    'ink-diary': ['翻开日记'],
+    'magic-ticket': ['打孔验票'],
+    'annotated-grimoire': ['开卷'],
+    'house-gem-hourglasses': ['增加 10 分'],
+    'family-status-clock': ['将莫莉设为学校'],
+    'wand-case': ['揭开盒盖', '抽出魔杖'],
+    'chocolate-frog': ['翻面'],
+    'wanted-notice': ['附页全文'],
+    remembrall: ['尚有 3 件未完成'],
+    deluminator: ['打开银盖'],
+    'horcrux-locket': ['打开挂坠盒']
+  }
+  const atlases = ['potion-bottle', 'crystal-ball', 'pensieve', 'time-turner', 'golden-snitch']
+  for (const id of [...atlases, ...Object.keys(actions)]) {
     await t.test(id, async sub => {
-      const page = await browser.newPage()
+      const page = await browser.newPage({ viewport: { width: 390, height: 850 }, reducedMotion: 'reduce' })
+      page.setDefaultTimeout(5000)
       sub.after(() => page.close())
       // 冥想盆先把图集解码为 ImageBitmap，再绘制到离屏画布。
-      await page.addInitScript(() => {
+      if (atlases.includes(id)) await page.addInitScript(() => {
         const bitmaps = new WeakSet()
         const webp = image => image.src?.startsWith('data:image/webp;base64,')
         const decode = window.createImageBitmap
@@ -43,16 +59,25 @@ test('互动道具在沙盒挂载后实际绘制内嵌 WebP 图集', async t => 
           if (webp(image) || bitmaps.has(image)) window.drewWebp = true
         }
       })
+      await page.addStyleTag({ content: 'iframe { width: 100%; border: none }' })
       await page.addScriptTag({ content: outputFiles[0].text })
       const item = items.find(entry => entry.id === id)
       const inlineHtml = await readFile(new URL('../assets/harry-potter/' + id + '.txt', import.meta.url), 'utf8')
       await page.evaluate(({ item, inlineHtml }) => {
         window.sandbox.mountWidgetSandbox(document.body, {
-          block: { item, fields: item.sample }, inlineHtml
+          block: { item, fields: item.sample }, inlineHtml,
+          progress: { set: value => { window.saved = JSON.parse(value) } }
         })
       }, { item, inlineHtml })
       const frame = await (await page.waitForSelector('iframe')).contentFrame()
-      await frame.waitForFunction(() => window.drewWebp, null, { timeout: 5000 })
+      if (atlases.includes(id)) {
+        await frame.waitForFunction(() => window.drewWebp)
+        return
+      }
+      for (const name of actions[id]) {
+        await frame.getByRole('button', { name }).last().click()
+      }
+      await page.waitForFunction(() => window.saved && Object.keys(window.saved).length)
     })
   }
 })

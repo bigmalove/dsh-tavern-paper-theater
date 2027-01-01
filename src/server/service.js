@@ -56,7 +56,7 @@ const BUILTIN_ASSET_PREFIX = '/api/dsh-tavern/plugin-assets/dsh-tavern-paper-the
 const magicGroup = {
   id: 'harry-potter',
   name: '哈利波特',
-  desc: '十件互动道具、九幅插画、六枚页间印记和一套霍格沃茨藏书版排版风格。',
+  desc: `${magicProps.length} 件互动道具、九幅插画、六枚页间印记和一套霍格沃茨藏书版排版风格。`,
   items: magicProps.map(item => ({
     ...item,
     group: 'harry-potter',
@@ -65,7 +65,7 @@ const magicGroup = {
     widgetId: 'harry-potter/' + item.id,
     widgetVersion: 1,
     trigger: item.name,
-    minFields: item.fieldNames.length,
+    minFields: item.minFields ?? item.fieldNames.length,
     skin: item.skinPresets[0].key,
     emblem: 'crest'
   }))

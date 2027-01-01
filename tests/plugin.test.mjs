@@ -99,7 +99,7 @@ test('构建、打 ZIP 并从独立安装目录运行纸上剧场：保存、重
     const { width, height } = scenes.find(item => item.trigger === name).image
     assert.equal(width * 3, height * 4)
   }
-  assert.equal(magic.items.filter(item => item.template === 'widget').length, 10)
+  assert.equal(magic.items.filter(item => item.template === 'widget').length, 22)
   assert.deepEqual(magic.styles, ['hogwarts-library'])
   const marks = magic.items.filter(item => item.ornament)
   assert.equal(marks.length, 6)
