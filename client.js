@@ -336,12 +336,13 @@ function measure(){
 }
 function ensureRoot(){
   if(hostRoot)return hostRoot;
-  document.body.innerHTML='';
+  // 有些道具在挂载或切换材质时才按 ID 读取内嵌图集。清理演示界面时保留数据节点。
+  var assets=document.body.querySelectorAll('script[type="application/octet-stream"],script[type="image/svg+xml"]');
   hostRoot=document.createElement('div');
   hostRoot.id='pt-host-root';
   hostRoot.style.width='100%';
   hostRoot.style.overflow='hidden';
-  document.body.appendChild(hostRoot);
+  document.body.replaceChildren(...assets,hostRoot);
   if(typeof ResizeObserver==='function'){
     ro=new ResizeObserver(function(){measure();});
     ro.observe(hostRoot);
