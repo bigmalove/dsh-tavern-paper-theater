@@ -102,6 +102,64 @@ const PLUGIN_SHELL_CSS = `
   overflow: auto;
   padding: 12px;
 }
+.pt-plugin-modal-backdrop:has(> .pt-quick-preview) {
+  box-sizing: border-box;
+  max-height: 100dvh;
+  padding: clamp(6px, 1.5vmin, 16px);
+}
+.pt-plugin-modal.pt-quick-preview {
+  max-height: 100%;
+  min-width: 0;
+}
+.pt-quick-preview .pt-plugin-modal-head {
+  flex: none;
+  gap: 6px;
+  padding: 8px 12px;
+}
+.pt-quick-preview .pt-plugin-modal-head > div {
+  flex: 1;
+  min-width: 0;
+  max-height: 24vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.pt-quick-preview .pt-plugin-chip {
+  flex: none;
+  min-height: 30px;
+  font-size: 12px;
+}
+.pt-quick-preview .pt-plugin-modal-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: clamp(6px, 1.5vmin, 12px);
+  gap: 6px;
+}
+.pt-quick-notes {
+  flex: none;
+  max-height: 25vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.pt-quick-notes:empty { display: none; }
+.pt-quick-notes .pt-mgr-note { margin: 0; font-size: inherit; }
+.pt-quick-stage {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.pt-quick-stage.is-fit {
+  overflow: hidden;
+  overflow: clip;
+}
+.pt-quick-stage > .pt-mgr-preview-box {
+  margin: 0;
+  transform-origin: top center;
+}
 .pt-plugin-toast {
   position: fixed;
   left: 50%;
@@ -120,13 +178,13 @@ const PLUGIN_SHELL_CSS = `
 
 function ensureStyleInjected() {
   if (typeof document === 'undefined') return
-  if (document.getElementById(STYLE_ID)) return
-  const style = document.createElement('style')
+  const style = document.getElementById(STYLE_ID) || document.createElement('style')
   style.id = STYLE_ID
   // __PAPER_THEATER_CSS__ 由 build.mjs 替换为 paper.css 内容
   const baseCss = typeof __PAPER_THEATER_CSS__ === 'string' ? __PAPER_THEATER_CSS__ : ''
-  style.textContent = baseCss + '\n' + PLUGIN_SHELL_CSS
-  ;(document.head || document.documentElement).appendChild(style)
+  const css = baseCss + '\n' + PLUGIN_SHELL_CSS
+  if (style.textContent !== css) style.textContent = css
+  if (!style.isConnected) (document.head || document.documentElement).appendChild(style)
 }
 
 function showToast(message) {
@@ -264,7 +322,7 @@ function createReadingStore(callRpc) {
 }
 
 function LargeModalAdapter(props) {
-  const { open, embedded, title, subtitle, onClose, className, children } = props
+  const { open, embedded, title, subtitle, headerActions, onClose, className, children } = props
   useEffect(() => {
     if (!open || embedded || typeof document === 'undefined') return
     function onKey(ev) {
@@ -298,6 +356,7 @@ function LargeModalAdapter(props) {
         h('strong', null, title || '预览'),
         subtitle && h('div', { className: 'pt-plugin-embedded-sub' }, subtitle)
       ),
+      headerActions,
       h('button', { type: 'button', className: 'pt-plugin-chip', onClick: onClose }, '关闭')
     ),
     h('div', { className: 'pt-plugin-modal-body' }, children)

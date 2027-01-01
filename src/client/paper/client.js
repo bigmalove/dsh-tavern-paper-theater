@@ -377,6 +377,48 @@ export function createPaperWeb(deps) {
     return h('div', { ref: hostRef })
   }
 
+  function QuickPreview({ item, onClose, preview, children }) {
+    const stageRef = React.useRef(null)
+    const boxRef = React.useRef(null)
+    const canFit = typeof ResizeObserver === 'function'
+    const [fit, setFit] = React.useState(canFit)
+    React.useLayoutEffect(() => {
+      if (!fit) return
+      const stage = stageRef.current
+      const box = boxRef.current
+      // 用未缩放的布局高度计算比例，图版加载、交互展开和窗口变化都会重新测量。
+      function resize() {
+        const available = stage.clientHeight
+        const height = box.offsetHeight
+        // 给取整误差留出一个像素，避免页脚底线被裁。
+        box.style.transform = available > 1 && height > available ? 'scale(' + (available - 1) / height + ')' : ''
+      }
+      const observer = new ResizeObserver(resize)
+      observer.observe(stage)
+      observer.observe(box)
+      resize()
+      return () => {
+        observer.disconnect()
+        box.style.transform = ''
+      }
+    }, [fit])
+    return h(LargeModal, {
+      open: true,
+      title: item.name,
+      subtitle: item.template === 'tarot' ? '随机试抽 · 不会发送到对话' : syntaxOf(item),
+      onClose,
+      className: 'pt-editor pt-quick-preview',
+      headerActions: canFit && h('button', {
+        type: 'button', className: 'pt-plugin-chip', onClick: () => setFit(value => !value)
+      }, fit ? '原尺寸' : '适应窗口')
+    },
+      h('div', { ref: stageRef, className: 'pt-quick-stage' + (fit ? ' is-fit' : '') },
+        h('div', { ref: boxRef, className: 'pt-mgr-preview-box' }, preview)
+      ),
+      h('div', { className: 'pt-quick-notes' }, children)
+    )
+  }
+
   function Thumb({ item, large = false, onClick }) {
     const cover = makeItemThumb(item)
     const [failed, setFailed] = React.useState('')
@@ -2022,24 +2064,19 @@ export function createPaperWeb(deps) {
         onClose: () => popPage(false),
         className: current.page === 'studio' ? 'pt-editor pt-studio-editor' : 'pt-editor'
       }, content),
-      quickItem && h(LargeModal, {
-        open: true,
-        title: quickItem.name,
-        subtitle: quickItem.template === 'tarot' ? '随机试抽 · 不会发送到对话' : syntaxOf(quickItem),
+      quickItem && h(QuickPreview, {
+        item: quickItem,
         onClose: () => setQuickItem(null),
-        className: 'pt-editor'
-      }, h('div', { className: 'pt-mgr-body' },
-        h('div', { className: 'pt-mgr-preview-box' },
-          h(Demo, {
-            catalog: { ...catalog, enabled: true, selected: [quickItem.key], off: [] },
-            source: quickItem.template === 'scene' && quickItem.textEffect && quickItem.textEffect !== 'none' && !(quickItem.sample?.length)
-              ? marker({ ...quickItem, sample: ['第十二章', '退潮之前', '八月十七日 · 北岸灯塔'] })
-              : previewMarker(quickItem),
-            plain: false
-          })
-        ),
+        preview: h(Demo, {
+          catalog: { ...catalog, enabled: true, selected: [quickItem.key], off: [] },
+          source: quickItem.template === 'scene' && quickItem.textEffect && quickItem.textEffect !== 'none' && !(quickItem.sample?.length)
+            ? marker({ ...quickItem, sample: ['第十二章', '退潮之前', '八月十七日 · 北岸灯塔'] })
+            : previewMarker(quickItem),
+          plain: false
+        })
+      },
         quickItem.template !== 'tarot' && quickItem.note && h('p', { className: 'pt-mgr-note' }, quickItem.note)
-      ))
+      )
     )
   }
 
