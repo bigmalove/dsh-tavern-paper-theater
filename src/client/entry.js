@@ -1,3 +1,4 @@
+import { createWidgetLoader } from './paper/widget-loader.js'
 // 独立纸上剧场插件浏览器端入口（由 build.mjs 打包并外包为 __ModuleLoader__ 模块）。
 import { callHost } from './transport.js'
 import React from 'react'
@@ -312,7 +313,6 @@ export function apply(ctx) {
   if (!ui) return
   ensureStyleInjected()
 
-  const widgetHtmlCache = new Map()
   const watchedGames = new Map()
 
   const cacheOrigin = typeof location !== 'undefined' && /^https?:$/i.test(location.protocol)
@@ -364,7 +364,7 @@ export function apply(ctx) {
     if (!sessionId || typeof ui.watchState !== 'function' || watchedGames.has(sessionId)) return
     try {
       const stop = ui.watchState(sessionId, 'catalog-rev', () => {
-        widgetHtmlCache.clear()
+        widgetLoader.clear()
         void readingStore.refresh(sessionId)
       })
       if (typeof stop === 'function') watchedGames.set(sessionId, stop)
@@ -380,20 +380,18 @@ export function apply(ctx) {
     } else if (payload?.op === 'clearPrints') {
       void clearClientPrintsCache()
     } else if (payload?.op === 'widgetSave' || payload?.op === 'widgetRestoreVersion' || payload?.op === 'widgetDelete') {
-      widgetHtmlCache.clear()
+      widgetLoader.clear()
       if (sessionId) void readingStore.refresh(sessionId)
     }
     return res
   }
 
-  const loadWidgetHtml = async (widgetId, widgetVersion, sessionId = '') => {
-    const key = `${widgetId}@${widgetVersion || 0}`
-    if (widgetHtmlCache.has(key)) return widgetHtmlCache.get(key)
+  const widgetLoader = createWidgetLoader(async (widgetId, sessionId) => {
     const res = await callRpc({ op: 'widgetRuntimeHtml', id: widgetId }, sessionId)
     const html = String(res?.html || '')
-    if (html) widgetHtmlCache.set(key, html)
     return html
-  }
+  })
+  const { loadWidgetHtml } = widgetLoader
 
   function useReadingSnapshot(sessionId) {
     const snap = useSyncExternalStore(

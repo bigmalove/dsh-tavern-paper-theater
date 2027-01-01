@@ -1,3 +1,4 @@
+import { createWidgetLoader } from './widget-loader.js'
 import {
   templates,
   effects,
@@ -309,15 +310,12 @@ export function createPaperWeb(deps) {
       h(Switch, { id, label, checked, onChange })
     )
   }
-  const widgetHtmlCache = new Map()
-  const loadWidgetHtml = async (widgetId, widgetVersion, sessionId = '') => {
-    const key = `${widgetId}@${widgetVersion || 0}`
-    if (widgetHtmlCache.has(key)) return widgetHtmlCache.get(key)
+  const widgetLoader = createWidgetLoader(async (widgetId, sessionId) => {
     const res = await rpc('paperTheater', { op: 'widgetRuntimeHtml', id: widgetId }, sessionId)
     const html = String(res?.html || '')
-    if (html) widgetHtmlCache.set(key, html)
     return html
-  }
+  })
+  const { loadWidgetHtml } = widgetLoader
   const { project } = createRenderer({ ...deps, loadWidgetHtml })
   const widgetStudio = createWidgetStudio({ React, rpc })
   const read = sessionId => rpc('paperTheater', { op: 'read' }, sessionId)
@@ -1996,7 +1994,7 @@ export function createPaperWeb(deps) {
         initialWidgetId: current.widgetId || '',
         onBack: () => popPage(true),
         onSaved: () => {
-          widgetHtmlCache.clear()
+          widgetLoader.clear()
           read(sessionId).then(next => {
             setCatalog(next)
           }).catch(() => {})

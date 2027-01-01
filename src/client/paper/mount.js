@@ -5,11 +5,11 @@ import { animatePaper, watchArt, setPreviewMotion } from './effects.js'
 import { resolveSkin } from './props/surface.js'
 import { mountOriginal, useOriginal } from './props/original/index.js'
 import { mountPostcard } from './props/postcard.js'
-import { mountWidgetSandbox } from './props/widget-sandbox.js'
+import { mountWidget } from './props/widget.js'
 
 const PROP_MOUNTERS = {
   postcard: mountPostcard,
-  widget: mountWidgetSandbox
+  widget: mountWidget
 }
 
 const paths = {
@@ -203,7 +203,9 @@ export function mountCard(container, initial) {
   let disposed = false
 
   const progress = createProgressStore(identity, (_, restored) => {
-    if (!disposed && (!propHandle || (restored && useOriginal(block)))) draw()
+    if (disposed) return
+    if (!propHandle || (restored && useOriginal(block))) draw()
+    else if (restored && block.item.template === 'widget') propHandle.update({ progress })
   })
 
   function cleanupArt() {
@@ -351,7 +353,7 @@ export function mountCard(container, initial) {
       loadScript = next.loadScript
       if (next.loadWidgetHtml) loadWidgetHtml = next.loadWidgetHtml
       progress.updateIdentity(identity)
-      if (propHandle && block.item?.template === 'widget' && typeof propHandle.update === 'function') {
+      if (propHandle && currentTemplate === 'widget' && block.item?.template === 'widget' && typeof propHandle.update === 'function') {
         propHandle.update({ block, progress, slot, dark, readingMode, plain, loadWidgetHtml })
         currentRaw = block.raw
         currentTemplate = block.item.template

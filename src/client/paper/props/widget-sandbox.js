@@ -1,11 +1,16 @@
 // 纸上剧场自定义物理互动小组件受限 iframe 沙盒挂载器。
 // 遵循 sandbox="allow-scripts"（无 allow-same-origin），纹理经宿主转为 data URL 后通过 postMessage 注入。
 import { createFrames } from './original/frames.js'
-import { createEl, isReducedMotion } from './surface.js'
+import { createEl } from './surface.js'
+import { buildWidgetProps, parseSavedState } from './widget-props.js'
+import { watchWidgetRange } from './widget-range.js'
 
 const SANDBOX_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:;"
 const textureDataCache = new Map()
+const pendingTextures = new Map()
 const MAX_TEXTURE_CACHE = 48
+const MAX_TEXTURE_CHARS = 16 * 1024 * 1024
+let textureChars = 0
 
 function randomToken() {
   if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID()
@@ -32,7 +37,7 @@ function buildInjectedHtml(rawHtml, token, demoMode) {
 
   const bridgeScript = `<script id="pt-host-bridge-script">(function(){
 var token=window.__PAPER_WIDGET_TOKEN__;
-var instance=null;
+var instance=null,textures={},closed=false;
 var hostRoot=null;
 var ro=null;
 var lastHeight=0;
@@ -40,6 +45,7 @@ function post(type,extra){
   try{parent.postMessage(Object.assign({type:type,token:token},extra||{}),'*');}catch(e){}
 }
 function measure(){
+  if(closed)return;
   var el=hostRoot||document.body;
   if(!el)return;
   var h=Math.ceil(Math.max(el.scrollHeight||0,el.getBoundingClientRect().height||0));
@@ -83,13 +89,15 @@ var frames={
 };
 function makeProps(payload){
   var p=Object.assign({},payload||{});
+  if(p.textures)textures=p.textures;
+  p.textures=Object.assign({},textures);
   p.frames=frames;
   p.onStateChange=function(nextState){post('paper-widget:state',{state:nextState});};
   return p;
 }
 window.addEventListener('message',function(ev){
   var d=ev.data;
-  if(!d||typeof d!=='object'||d.token!==token)return;
+  if(closed||ev.source!==parent||!d||typeof d!=='object'||d.token!==token)return;
   if(d.type==='paper-widget:visibility'){
     visible=d.visible;
     listeners.forEach(function(fn){fn(visible);});
@@ -122,14 +130,22 @@ window.addEventListener('message',function(ev){
     }else if(typeof instance.update==='function'){
       try{instance.update(props);}catch(err){post('paper-widget:error',{message:String(err&&err.message||err)});}
     }
+    schedule();
     setTimeout(measure,20);
     setTimeout(measure,160);
   }else if(d.type==='paper-widget:dispose'){
-    try{ro&&ro.disconnect();}catch(e){}
-    try{instance&&typeof instance.dispose==='function'&&instance.dispose();}catch(e){}
-    callbacks.clear();listeners.clear();pending=0;instance=null;
+    disposeWidget();
   }
 });
+// 宿主移除 iframe 时，异步 dispose 消息可能尚未送达。
+function disposeWidget(){
+  if(closed)return;
+  closed=true;visible=false;
+  try{ro&&ro.disconnect();}catch(e){}
+  try{instance&&typeof instance.dispose==='function'&&instance.dispose();}catch(e){}
+  callbacks.clear();listeners.clear();pending=0;instance=null;textures={};
+}
+window.addEventListener('pagehide',function(ev){if(!ev.persisted)disposeWidget();});
 function notifyReady(){post('paper-widget:ready',{});}
 if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',notifyReady);}else{notifyReady();}
 })();<\\/script>`.replace('<\\/script>', '</script>')
@@ -150,260 +166,275 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
   return out
 }
 
-async function fetchTextureAsDataUrl(url) {
-  if (!url || typeof url !== 'string') return null
-  if (url.startsWith('data:')) return url
-  if (textureDataCache.has(url)) return textureDataCache.get(url)
+async function readTexture(url) {
   try {
     const res = await fetch(url, { credentials: 'same-origin' })
     if (!res.ok) return null
     const blob = await res.blob()
-    const dataUrl = await new Promise((resolve, reject) => {
+    return await new Promise((resolve, reject) => {
       const reader = new FileReader()
       reader.onload = () => resolve(String(reader.result || ''))
-      reader.onerror = () => reject(reader.error || new Error('read failed'))
+      reader.onerror = reader.onabort = () => reject(reader.error || new Error('read failed'))
       reader.readAsDataURL(blob)
     })
-    if (textureDataCache.size >= MAX_TEXTURE_CACHE) {
-      const firstKey = textureDataCache.keys().next().value
-      textureDataCache.delete(firstKey)
-    }
-    textureDataCache.set(url, dataUrl)
-    return dataUrl
   } catch {
     return null
   }
 }
 
-async function resolveTextures(sourceMap) {
-  if (!sourceMap || typeof sourceMap !== 'object') return {}
-  const entries = Object.entries(sourceMap)
-  const out = {}
-  await Promise.all(entries.map(async ([key, val]) => {
-    if (!val) { out[key] = null; return }
-    const dataUrl = await fetchTextureAsDataUrl(val)
-    if (dataUrl) out[key] = dataUrl
-  }))
-  return out
+// 同 URL 的读取和编码只进行一次。失败可重试，大图只交给当前请求使用。
+function fetchTextureAsDataUrl(url) {
+  if (!url || typeof url !== 'string') return null
+  if (url.startsWith('data:')) return url
+  const cached = textureDataCache.get(url)
+  if (cached) {
+    textureDataCache.delete(url)
+    textureDataCache.set(url, cached)
+    return cached
+  }
+  if (pendingTextures.has(url)) return pendingTextures.get(url)
+  const task = readTexture(url).then(data => {
+    pendingTextures.delete(url)
+    if (!data || data.length > MAX_TEXTURE_CHARS) return data
+    textureDataCache.set(url, data)
+    textureChars += data.length
+    while (textureDataCache.size > MAX_TEXTURE_CACHE || textureChars > MAX_TEXTURE_CHARS) {
+      const oldest = textureDataCache.keys().next().value
+      textureChars -= textureDataCache.get(oldest).length
+      textureDataCache.delete(oldest)
+    }
+    return data
+  })
+  pendingTextures.set(url, task)
+  return task
 }
 
-function parseSavedState(raw) {
-  if (!raw) return {}
-  if (typeof raw === 'object') return raw
-  try {
-    const parsed = JSON.parse(raw)
-    return parsed && typeof parsed === 'object' ? parsed : {}
-  } catch {
-    return {}
-  }
+async function resolveTextures(source) {
+  const entries = await Promise.all(Object.entries(source).map(async ([key, url]) => {
+    const data = await fetchTextureAsDataUrl(url)
+    return !url || data ? [key, data] : null
+  }))
+  return Object.fromEntries(entries.filter(Boolean))
+}
+
+function sameTextures(a, b) {
+  if (!a) return false
+  const keys = Object.keys(a)
+  return keys.length === Object.keys(b).length && keys.every(key => a[key] === b[key])
+}
+
+function displayMode(opts) {
+  if (opts.plain) return 'plain'
+  if (opts.demoMode) return 'demo'
+  return opts.inlineHtml !== undefined ? 'preview' : 'lazy'
 }
 
 export function mountWidgetSandbox(container, initial) {
   let opts = { ...initial }
   let disposed = false
-  let iframe = null
-  let iframeReady = false
-  let frames, frameId, generation = 0
-
-  function send(type, data) {
-    if (iframeReady) iframe?.contentWindow?.postMessage({ type, token: currentToken, ...data }, '*')
-  }
-  let currentToken = ''
-  let currentHtmlSignature = ''
-  let resolvedTextures = {}
   let root = null
-  let statusNode = null
+  let stopWatching = null
+  let active = null
+  let height = 280
+  let localState
 
-  function buildWidgetProps() {
-    const { block, dark = false, readingMode = 'book', reducedMotion, progress } = opts
-    const item = block?.item || {}
-    const props = block?.props || {}
-    const labels = {
-      ...(item.labels || {}),
-      ...(props.header ? { header: props.header } : {}),
-      ...(props.stamp ? { stamp: props.stamp } : {}),
-      ...(props.seal ? { seal: props.seal } : (props.tape ? { seal: props.tape, tape: props.tape } : {})),
-      ...(props.sub ? { subtitle: props.sub, sub: props.sub } : {}),
-      ...(props.subtitle ? { subtitle: props.subtitle } : {})
-    }
-    return {
-      fields: Array.isArray(block?.fields) ? [...block.fields] : [],
-      skin: {
-        preset: props.skin || item.skin || item.skinPresets?.[0]?.key || '',
-        emblem: props.emblem || item.emblem || 'none',
-        labels
-      },
-      textures: resolvedTextures,
-      state: parseSavedState(progress?.get?.()),
-      mode: readingMode || 'book',
-      dark: Boolean(dark),
-      reducedMotion: typeof reducedMotion === 'boolean' ? reducedMotion : isReducedMotion(),
-      plain: false
-    }
+  function send(run, type, data) {
+    if (active !== run || !run.ready) return
+    run.frame.contentWindow?.postMessage({ type, token: run.token, ...data }, '*')
   }
 
-  function postProps(type = 'paper-widget:update') {
-    if (!iframe || !iframeReady || !iframe.contentWindow || opts.demoMode) return
+  function postProps(run) {
+    if (!run.ready || run.loadingTextures) return
     try {
-      iframe.contentWindow.postMessage({
-        type,
-        token: currentToken,
-        visible: frames.visible,
-        maxPixels: frames.maxPixels,
-        props: buildWidgetProps()
-      }, '*')
+      const props = buildWidgetProps(opts, run.textures)
+      if (!opts.progress?.get && localState) props.state = parseSavedState(localState)
+      // 只在初次挂载和纹理变更时跨窗口复制 data URL。
+      if (run.sentTextures === run.textures) delete props.textures
+      send(run, run.sentTextures ? 'paper-widget:update' : 'paper-widget:init', {
+        visible: run.frames.visible,
+        maxPixels: run.frames.maxPixels,
+        props
+      })
+      run.sentTextures = run.textures
     } catch {}
   }
 
   function onMessage(ev) {
-    if (disposed || !iframe || ev.source !== iframe.contentWindow) return
+    const run = active
+    if (!run?.frames || !run.frame.contentWindow || ev.source !== run.frame.contentWindow) return
     const data = ev.data
-    if (!data || typeof data !== 'object' || data.token !== currentToken) return
+    if (!data || typeof data !== 'object' || data.token !== run.token) return
     if (data.type === 'paper-widget:ready') {
-      iframeReady = true
-      if (statusNode) { statusNode.remove(); statusNode = null }
-      postProps('paper-widget:init')
-    } else if (data.type === 'paper-widget:request' && frames && Number.isSafeInteger(data.id)) {
-      frames.cancelAnimationFrame(frameId)
-      if (data.input) frames.prioritize()
-      frameId = frames.requestAnimationFrame(time => {
-        send('paper-widget:frame', { id: data.id, time: performance.timeOrigin + time })
+      if (run.ready) return
+      run.ready = true
+      postProps(run)
+    } else if (data.type === 'paper-widget:request' && Number.isSafeInteger(data.id)) {
+      run.frames.cancelAnimationFrame(run.frameId)
+      if (data.input) run.frames.prioritize()
+      run.frameId = run.frames.requestAnimationFrame(time => {
+        send(run, 'paper-widget:frame', { id: data.id, time: performance.timeOrigin + time })
       })
     } else if (data.type === 'paper-widget:cancel') {
-      frames?.cancelAnimationFrame(frameId)
+      run.frames.cancelAnimationFrame(run.frameId)
     } else if (data.type === 'paper-widget:resize') {
-      const h = Math.max(120, Math.min(1800, Math.ceil(Number(data.height) || 260)))
-      iframe.style.height = h + 'px'
+      height = Math.max(120, Math.min(1800, Math.ceil(Number(data.height) || 260)))
+      run.frame.style.height = height + 'px'
     } else if (data.type === 'paper-widget:state') {
       try {
         const serialized = JSON.stringify(data.state ?? {})
+        if (!opts.progress?.get) localState = serialized
         opts.progress?.set?.(serialized)
         opts.onDebugState?.(data.state)
       } catch {}
     } else if (data.type === 'paper-widget:error') {
-      if (statusNode) statusNode.textContent = '小组件运行异常：' + String(data.message || '')
+      if (!run.error) {
+        run.error = createEl('div', { className: 'pt-widget-loading' })
+        root.append(run.error)
+      }
+      run.error.textContent = '小组件运行异常：' + String(data.message || '')
     }
   }
 
-  function destroyFrame() {
-    if (iframe?.contentWindow && !opts.demoMode) {
-      try { iframe.contentWindow.postMessage({ type: 'paper-widget:dispose', token: currentToken }, '*') } catch {}
+  function release() {
+    const run = active
+    if (!run) return
+    active = null
+    if (run.frames) {
+      window.removeEventListener('message', onMessage)
+      try { run.frame.contentWindow?.postMessage({ type: 'paper-widget:dispose', token: run.token }, '*') } catch {}
+      run.frames.dispose()
     }
-    frames?.dispose()
-    frames = null
-    iframe?.remove()
-    iframe = null
-    iframeReady = false
+    root.style.minHeight = height + 'px'
+    root.textContent = ''
   }
 
-  function renderPlain() {
-    destroyFrame()
-    const nextRoot = createEl('div', { className: 'pt-plain', text: opts.block?.fallback || '' })
-    if (root && root.parentNode === container) container.replaceChild(nextRoot, root)
-    else { container.textContent = ''; container.append(nextRoot) }
-    root = nextRoot
+  function mountFrame(run) {
+    const demo = Boolean(opts.demoMode)
+    const frame = createEl('iframe', {
+      className: 'pt-widget-frame' + (demo ? ' pt-widget-frame-demo' : ''),
+      sandbox: 'allow-scripts',
+      referrerpolicy: 'no-referrer',
+      title: opts.block?.item?.name || '纸上剧场互动小组件',
+      style: { height: demo ? '620px' : height + 'px' }
+    })
+    run.token = randomToken()
+    frame.srcdoc = buildInjectedHtml(run.html, run.token, demo)
+    run.html = null
+    run.frame = frame
+    if (!demo) {
+      window.addEventListener('message', onMessage)
+      run.frames = createFrames(frame)
+      run.frames.onVisibility(visible => send(run, 'paper-widget:visibility', { visible }))
+    }
+    root.textContent = ''
+    root.style.minHeight = ''
+    root.append(frame)
   }
 
-  async function ensureLoadedAndMount(forceReload = false) {
-    if (disposed) return
-    const version = ++generation
-    if (opts.plain) { renderPlain(); return }
-
-    const item = opts.block?.item || {}
-    const htmlSig = opts.inlineHtml !== undefined
-      ? `inline:${opts.inlineHtml.length}:${opts.demoMode ? 'demo' : 'host'}`
-      : `${item.widgetId || ''}@${item.widgetVersion || 0}:${opts.demoMode ? 'demo' : 'host'}`
-
-    if (!root || root.classList.contains('pt-plain')) {
-      const cls = 'pt-unit pt-widget pt-block' + (opts.demoMode ? ' pt-widget-demo' : '')
-      const nextRoot = createEl('div', { className: cls, 'data-paper-template': 'widget' })
-      if (root && root.parentNode === container) container.replaceChild(nextRoot, root)
-      else { container.textContent = ''; container.append(nextRoot) }
-      root = nextRoot
-    }
-
-    if (!forceReload && iframe && currentHtmlSignature === htmlSig) {
-      const texSource = opts.inlineTextures || item.textures || {}
-      const textures = await resolveTextures(texSource)
-      if (disposed || version !== generation) return
-      resolvedTextures = textures
-      postProps('paper-widget:update')
+  // 同一挂载期间共用 HTML 请求。纹理独立换代，旧请求不能盖掉新配置。
+  async function refresh(run) {
+    if (!run.html && !run.frame) return
+    if (opts.demoMode) {
+      if (!run.frame) mountFrame(run)
       return
     }
+    const source = opts.inlineTextures || opts.block?.item?.textures || {}
+    if (!sameTextures(run.source, source)) {
+      const snapshot = { ...source }
+      run.source = snapshot
+      run.loadingTextures = true
+      const textures = await resolveTextures(snapshot)
+      if (active !== run || run.source !== snapshot) return
+      run.loadingTextures = false
+      run.textures = textures
+      if (Object.keys(textures).length !== Object.keys(snapshot).length) run.source = null
+    }
+    if (run.loadingTextures) return
+    if (!run.frame) mountFrame(run)
+    else postProps(run)
+  }
 
-    destroyFrame()
-    currentHtmlSignature = htmlSig
-    statusNode = createEl('div', { className: 'pt-widget-loading', text: '正在载入互动小组件…' })
-    root.textContent = ''
-    root.append(statusNode)
-
-    let rawHtml = opts.inlineHtml
-    if (rawHtml === undefined) {
-      if (typeof opts.loadWidgetHtml !== 'function' || !item.widgetId) {
-        statusNode.textContent = opts.block?.fallback || '小组件资源不可用'
+  async function start() {
+    if (disposed || active) return
+    const { widgetId, widgetVersion } = opts.block?.item || {}
+    const run = { widgetId, widgetVersion }
+    active = run
+    const status = createEl('div', { className: 'pt-widget-loading', text: '正在载入互动小组件…' })
+    root.append(status)
+    function fail(text) {
+      if (active !== run) return
+      run.failed = true
+      root.style.minHeight = ''
+      status.textContent = text
+    }
+    let html = opts.inlineHtml
+    if (html === undefined) {
+      if (!widgetId || typeof opts.loadWidgetHtml !== 'function') {
+        fail(opts.block?.fallback || '小组件资源不可用')
         return
       }
       try {
-        rawHtml = await opts.loadWidgetHtml(item.widgetId, item.widgetVersion)
+        html = await opts.loadWidgetHtml(widgetId, widgetVersion)
       } catch (err) {
-        if (!disposed && version === generation) statusNode.textContent = (opts.block?.fallback ? opts.block.fallback + '\n' : '') + '（加载失败：' + String(err?.message || err) + '）'
+        fail((opts.block?.fallback ? opts.block.fallback + '\n' : '') + '（加载失败：' + String(err?.message || err) + '）')
         return
       }
+      if (active !== run) return
     }
-    if (disposed || version !== generation) return
-    if (!rawHtml || !rawHtml.trim()) {
-      statusNode.textContent = opts.block?.fallback || '尚未提供小组件 HTML'
+    if (typeof html !== 'string' || !html.trim()) {
+      fail(opts.block?.fallback || '尚未提供小组件 HTML')
       return
     }
-
-    if (!opts.demoMode) {
-      const textures = await resolveTextures(opts.inlineTextures || item.textures || {})
-      if (disposed || version !== generation) return
-      resolvedTextures = textures
-    }
-
-    currentToken = randomToken()
-    const frame = createEl('iframe', {
-      className: 'pt-widget-frame' + (opts.demoMode ? ' pt-widget-frame-demo' : ''),
-      sandbox: 'allow-scripts',
-      referrerpolicy: 'no-referrer',
-      title: item.name || '纸上剧场互动小组件',
-      style: { height: opts.demoMode ? '620px' : '280px' }
-    })
-    frame.srcdoc = buildInjectedHtml(rawHtml, currentToken, Boolean(opts.demoMode))
-    iframe = frame
-    if (!opts.demoMode) {
-      frames = createFrames(frame)
-      frames.onVisibility(visible => send('paper-widget:visibility', { visible }))
-    }
-    root.append(frame)
-    if (opts.demoMode && statusNode) { statusNode.remove(); statusNode = null }
+    run.html = html
+    await refresh(run)
   }
 
-  window.addEventListener('message', onMessage)
-  void ensureLoadedAndMount(true)
+  function render(mode) {
+    stopWatching?.()
+    stopWatching = null
+    release()
+    const nextRoot = mode === 'plain'
+      ? createEl('div', { className: 'pt-plain', text: opts.block?.fallback || '' })
+      : createEl('div', {
+          className: 'pt-unit pt-widget pt-block' + (mode === 'demo' ? ' pt-widget-demo' : ''),
+          'data-paper-template': 'widget',
+          style: { minHeight: (mode === 'demo' ? 620 : height) + 'px' }
+        })
+    if (root && root.parentNode === container) container.replaceChild(nextRoot, root)
+    else { container.textContent = ''; container.append(nextRoot) }
+    root = nextRoot
+    if (mode === 'lazy') stopWatching = watchWidgetRange(root, start, release)
+    else if (mode !== 'plain') void start()
+  }
 
+  render(displayMode(opts))
   return {
     get root() { return root },
     update(next) {
       if (disposed) return
-      const prevPlain = opts.plain
-      const prevHtml = opts.inlineHtml
-      const prevDemo = opts.demoMode
-      const prevVer = opts.block?.item?.widgetVersion
-      const prevId = opts.block?.item?.widgetId
+      const prev = opts
       opts = { ...opts, ...next }
-      const mustReload = prevPlain !== opts.plain ||
-        prevDemo !== opts.demoMode ||
-        prevHtml !== opts.inlineHtml ||
-        prevId !== opts.block?.item?.widgetId ||
-        prevVer !== opts.block?.item?.widgetVersion
-      void ensureLoadedAndMount(mustReload)
+      const mode = displayMode(opts)
+      const item = opts.block?.item
+      const changed = prev.inlineHtml !== opts.inlineHtml ||
+        prev.block?.item?.widgetId !== item?.widgetId || prev.block?.item?.widgetVersion !== item?.widgetVersion ||
+        (active && (active.widgetId !== item?.widgetId || active.widgetVersion !== item?.widgetVersion))
+      if (changed) localState = undefined
+      if (mode !== displayMode(prev)) render(mode)
+      else if (mode === 'plain') root.textContent = opts.block?.fallback || ''
+      else if (active) {
+        if (changed || active.failed) {
+          release()
+          void start()
+        } else void refresh(active)
+      }
     },
     dispose() {
+      if (disposed) return
       disposed = true
-      window.removeEventListener('message', onMessage)
-      destroyFrame()
+      stopWatching?.()
+      stopWatching = null
+      release()
       root?.remove()
       root = null
     }

@@ -1,3 +1,4 @@
+import { createWidgetLoader } from './widget-loader.js'
 import { renderPreviewDocument } from './mount.js'
 
 const theme = document.createElement('style')
@@ -6,7 +7,6 @@ document.head.append(theme)
 
 const scripts = new Map()
 const blobs = new Map()
-const widgetHtmlCache = new Map()
 let port = null
 let preview = null
 let resizeObserver = null
@@ -33,9 +33,7 @@ function loadPixi() {
   return pixiPromise
 }
 
-async function loadWidgetHtml(widgetId, widgetVersion) {
-  const key = `${widgetId}@${widgetVersion || 0}`
-  if (widgetHtmlCache.has(key)) return widgetHtmlCache.get(key)
+const widgetLoader = createWidgetLoader(async (widgetId, sessionId) => {
   const res = await fetch('/api/dsh-tavern/paperTheater', {
     method: 'POST',
     credentials: 'same-origin',
@@ -45,9 +43,9 @@ async function loadWidgetHtml(widgetId, widgetVersion) {
   if (!res.ok) throw new Error('小组件加载失败：HTTP ' + res.status)
   const payload = await res.json()
   const html = String(payload?.html || '')
-  if (html) widgetHtmlCache.set(key, html)
   return html
-}
+})
+const { loadWidgetHtml } = widgetLoader
 
 function base64ToBlobUrl(id, payload) {
   const signature = payload.mime + ':' + payload.data.length + ':' + payload.data.slice(0, 32)
