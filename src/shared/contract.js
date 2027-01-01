@@ -38,10 +38,11 @@ export const EFFECT_TEMPLATES = ['scene', 'polaroid']
 export const TEXT_EFFECT_TEMPLATES = ['scene']
 export const INTERACTIVE_TEMPLATES = ['letter', 'postcard', 'ticket', 'telegram', 'map', 'diary', 'polaroid', 'archive', 'newspaper', 'scroll', 'watch', 'tarot', 'receipt', 'phone', 'vitals', 'widget']
 
+// 保留旧接口，替换模板后也按当前注册的字段校验。
 export const FIELD_BOUNDS = {
-  scene: { min: 0, max: 3 },
-  ticket: { min: 3, max: 4 },
-  diary: { min: 2, max: 3 }
+  get scene() { return fieldBounds('scene') },
+  get ticket() { return fieldBounds('ticket') },
+  get diary() { return fieldBounds('diary') }
 }
 
 export const TEXT_EFFECTS = {
@@ -90,9 +91,8 @@ export function fieldBounds(template, item = null) {
     const min = Number.isFinite(requestedMin) ? Math.max(1, Math.min(max, Math.trunc(requestedMin))) : max
     return { min, max }
   }
-  if (Object.hasOwn(FIELD_BOUNDS, template)) return FIELD_BOUNDS[template]
-  const registeredFields = fieldsForTemplate(template, item)
   if (getTemplateSpec(template)) {
+    const registeredFields = fieldsForTemplate(template, item)
     return {
       min: registeredFields.filter(field => field.required).length,
       max: registeredFields.length

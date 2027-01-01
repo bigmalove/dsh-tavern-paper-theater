@@ -22,6 +22,7 @@ import {
   registerTemplate,
   categoryForItem,
   mapTemplateFields,
+  FIELD_BOUNDS,
   fieldBounds
 } from '../src/shared/contract.js'
 import { createPrintsPackManager } from '../src/shared/prints-pack.js'
@@ -276,6 +277,36 @@ test('P0 语义字段只在运行时派生，旧素材包往返保持 dsh.paper-
   assert.match(hydrated.items[0].plainText, /旧信/)
   assert.match(hydrated.items[0].plainText, /标题：标题/)
   assert.doesNotThrow(() => structuredClone(hydrated.items[0]))
+})
+
+test('P0 替换内置模板后，提示词、素材包和正文解析使用相同的字段数', () => {
+  for (const template of ['ticket', 'scene', 'diary']) {
+    const original = TEMPLATE_REGISTRY[template]
+    const before = fieldBounds(template)
+    try {
+      registerTemplate({
+        ...original,
+        fields: [{ key: 'title', label: '标题', type: 'text', required: true }],
+        sample: ['归途'], prompt: ''
+      }, { replace: true })
+      assert.deepEqual(fieldBounds(template), { min: 1, max: 1 }, template)
+      assert.deepEqual(FIELD_BOUNDS[template], fieldBounds(template))
+      const load = sample => readingGroup({
+        format: 'dsh.paper-theater/1',
+        items: [{ id: 'card', template, name: '测试卡', trigger: '测试卡', sample }]
+      }, 'test', '测试包', new Set(), path => path)
+      const group = load(['归途'])
+      assert.throws(() => load(['归途', '多余', '字段']), /示例字段/)
+      const compiled = compileReading({ enabled: true, groups: [group], selected: ['test/card'] })
+      assert.match(compiled.prompt, /【测试卡｜标题】/)
+      assert.deepEqual(splitReading('【测试卡｜归途】', compiled)[0].fields, ['归途'])
+      assert.equal(splitReading('【测试卡】', compiled), null)
+      assert.equal(splitReading('【测试卡｜归途｜多余｜字段】', compiled), null)
+    } finally {
+      registerTemplate(original, { replace: true })
+    }
+    assert.deepEqual(fieldBounds(template), before)
+  }
 })
 
 test('P0 注册表忽略旧语义投影并支持自定义字段边界', () => {
