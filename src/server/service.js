@@ -2,6 +2,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { decodeMedia, imageKind } from '../shared/media.js'
 import { validateShortId } from '../shared/id.js'
+import { playerPreferences, validateInteractionNodes } from '../shared/interaction-nodes.js'
 import {
   templates,
   effects,
@@ -566,6 +567,8 @@ export function createStandalonePaperTheater({
       issues,
       revision: choice.revision || 0,
       enabled: Boolean(choice.enabled),
+      nodes: choice.nodes || [],
+      preferences: playerPreferences(choice.preferences),
       layoutStyle: groups.some(g => g.styles?.some(id => g.id + '/' + id === choice.layoutStyle)) ? choice.layoutStyle : '',
       selected: Array.isArray(choice.selected) ? choice.selected : DEFAULT_SELECTED,
       off: Array.isArray(choice.off) ? choice.off : [],
@@ -1171,6 +1174,8 @@ export function createStandalonePaperTheater({
     const next = {
       custom,
       edits,
+      nodes: validateInteractionNodes(args.nodes === undefined ? view.nodes : args.nodes, items, view.nodes),
+      preferences: playerPreferences(args.preferences ?? view.preferences),
       layoutStyle,
       enabled: args.enabled,
       selected: items.filter(i => selected.has(i.key)).map(i => i.key),
@@ -1189,14 +1194,16 @@ export function createStandalonePaperTheater({
     return { revision: next.revision, view: fresh }
   }
 
-  async function promptForGame(sessionId) {
+  async function promptForGame(sessionId, snapshot) {
     if (!sessionId) return ''
     try {
       const card = await cardFor(sessionId)
       if (!card) return ''
       const saved = await store.readJson(filename(card))
       if (!saved?.enabled) return ''
-      return compileReading((await catalog(card, saved)).view).prompt || ''
+      const compiled = compileReading((await catalog(card, saved)).view)
+      snapshot?.(card, compiled.nodes)
+      return compiled.prompt || ''
     } catch (error) {
       console.warn('[dsh-tavern-paper-theater] 本轮未加载:', error?.message || error)
       return ''

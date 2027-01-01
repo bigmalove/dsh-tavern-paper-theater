@@ -1,4 +1,4 @@
-import { createInteractionInstanceId } from '../../shared/interaction.js'
+import { markerInstanceId } from '../../shared/interaction.js'
 
 const plugin = 'dsh-tavern-paper-theater'
 
@@ -10,9 +10,7 @@ export function hasVersion(value) {
 export function cardInstance({ gameId, branchId, card, turn, textVersion }, block, start, unique, readerKey) {
   if (!gameId || !Number.isSafeInteger(turn) || turn < 0 || !Number.isSafeInteger(start) || start < 0) return null
   const { item, raw } = block
-  const id = createInteractionInstanceId({
-    gameId, branchId, cardId: card, turn, textVersion, sourceOffset: start, itemKey: item.key, raw
-  })
+  const id = markerInstanceId({ gameId, branchId, card, turn, textVersion }, block, start)
   const legacy = []
   if (unique) legacy.push(JSON.stringify([plugin, gameId, card, turn, item.key, raw]))
   if (readerKey) legacy.push(readerKey)
@@ -32,9 +30,12 @@ export function locateMarker(host, block, scope, snapshot) {
   const index = peers.indexOf(host)
   if (index < 0) return null
   const positions = snapshot?.markers?.filter(marker => marker.raw === block.raw)
-  if (positions?.length === peers.length && snapshot.turn === scope.turn && (!snapshot.card || snapshot.card === scope.card)) {
-    return cardInstance({ ...scope, textVersion: snapshot.textVersion, branchId: snapshot.branchId ?? scope.branchId },
+  if (positions?.length === peers.length && snapshot.turn === scope.turn && (!snapshot.card || snapshot.card === scope.card) &&
+      (snapshot.branchId == null || scope.branchId == null || snapshot.branchId === scope.branchId)) {
+    const instance = cardInstance({ ...scope, textVersion: snapshot.textVersion, branchId: snapshot.branchId ?? scope.branchId },
       block, positions[index].start, positions.length === 1)
+    if (instance && block.node) instance.marker = positions[index]
+    return instance
   }
   // 无法核对正文时只保存本地进度，不继承旧确认。
   return root ? cardInstance({ ...scope, textVersion: null }, block, index, false) : null

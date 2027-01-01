@@ -780,7 +780,7 @@ export function create(host, { frames = globalThis, prepared, block, progress, p
       this.main = $('button')
       this.store = $('button+button')
       this.status = $('[role=status]')
-      this.mq = motionPreference()
+      this.mq = motionPreference(block)
       this.p = 0
       this.f = 0
       this.t = 0

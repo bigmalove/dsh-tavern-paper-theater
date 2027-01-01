@@ -6,6 +6,7 @@ import ReactDOM from 'react-dom'
 import { createPaperWeb } from './paper/client.js'
 import { hasVersion, locateMarker, registerMarker } from './paper/card-instance.js'
 import { tarotAction } from './paper/tarot-action.js'
+import { createChoiceBridge } from './paper/choice-action.js'
 import { mountCard } from './paper/mount.js'
 import { renderFolio } from './paper/folio.js'
 import { setPrintLoader } from './paper/props/original/prints.js'
@@ -470,7 +471,9 @@ export function apply(ctx) {
     return ''
   }
 
+  const connectChoice = createChoiceBridge(ctx, markerSnapshot)
   const paperWeb = createPaperWeb({
+    connectChoice,
     React,
     Switch: ui.components?.Switch,
     SearchBox: ui.components?.SearchBox,
@@ -544,6 +547,8 @@ export function apply(ctx) {
     const plainFallback = Boolean(block && !block.show && block.fallback)
     const effect = block ? (snap.catalog.overrides?.[block.item.key] || block.item.effect) : null
     const card = snap?.catalog?.card
+    const preferences = snap.compiled?.preferences
+    const plain = preferences?.plain && INTERACTIVE_TEMPLATES.includes(block?.item?.template)
 
     useLayoutEffect(() => {
       const host = hostRef.current
@@ -553,10 +558,10 @@ export function apply(ctx) {
       function mount(instance) {
         const version = instance?.textVersion
         mountedRef.current = mountCard(host, {
-          block, instance, identity: instance?.id,
-          watchTarot: instance && hasVersion(version) && block.item.template === 'tarot' && block.fields[0] === '随机'
+          block, instance, identity: instance?.id, card, connectChoice,
+          watchTarot: preferences.feedback && !block.nodeIssue && instance && hasVersion(version) && block.item.template === 'tarot' && block.fields[0] === '随机'
             ? tarotAction(ui, gameId, turn, version, instance.id) : undefined,
-          effect, slot: false, readingMode: 'book', plain: false,
+          effect, slot: false, readingMode: 'book', plain,
           loadPixi: loadPixiSafe, loadScript: loadScriptSafe,
           loadWidgetHtml: (id, ver) => loadWidgetHtml(id, ver, gameId)
         })
@@ -579,9 +584,10 @@ export function apply(ctx) {
         mountedRef.current = null
       }
     }, [canRender, block?.raw, block?.item?.key, block?.item?.template, block?.ornament, block?.image?.src,
-      card, gameId, turn, branchId, textVersion, streaming, effect])
+      card, gameId, turn, branchId, textVersion, streaming, effect, plain, preferences?.feedback, preferences?.reducedMotion,
+      block?.nodeIssue, block?.node])
 
-    if (plainFallback) return h('div', { className: 'pt-plain' }, block.fallback)
+    if (plainFallback) return h('div', { className: 'pt-plain' }, block.fallback, block.nodeIssue && h('small', null, block.nodeIssue))
     if (!canRender) return h('span', null, match)
     return h('div', { ref: hostRef, className: 'pt-mount' })
   }

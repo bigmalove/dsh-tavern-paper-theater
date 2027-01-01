@@ -1165,7 +1165,7 @@ export function create(host, { frames = globalThis, prepared, block, progress, s
       this.p = this.goal = +(progress.get() === 'revealed')
       this.idle = 0
       this.drag = null
-      this.motion = motionPreference()
+      this.motion = motionPreference(block)
       this.reduce = () => {
         if (this.motion.matches && !this.drag) this.settle()
       }

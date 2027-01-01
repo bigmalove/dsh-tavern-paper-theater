@@ -1,7 +1,9 @@
 import { activeLayout, layoutOrnament } from './layout.js'
+import { isPlayerText, playerPreferences, nodePrompt, validateInteractionNodes } from './interaction-nodes.js'
 import {
   LEGACY_TEMPLATE_LABELS,
   fieldsForTemplate,
+  mapTemplateFields,
   syntaxForFields,
   promptForItem,
   getTemplateSpec,
@@ -341,6 +343,7 @@ export function summaryOf(catalog) {
 }
 
 export function compileReading(catalog, preview = false) {
+  const preferences = playerPreferences(catalog.preferences)
   const selected = new Set(catalog.selected || []), off = new Set(catalog.off || [])
   const words = new Map(), active = new Set(), initials = new Set(), all = new Map()
   const conflicts = new Set(), lines = []
@@ -362,7 +365,7 @@ export function compileReading(catalog, preview = false) {
     active.add(item.key)
     if (item.template === 'scene') hasScene = true
     if (item.template !== 'widget' && INTERACTIVE_TEMPLATES.includes(item.template)) hasBuiltinInteractive = true
-    const registryPrompt = promptForItem(item) || syntaxOf(item)
+    const registryPrompt = item.template === 'tarot' && !preferences.feedback ? syntaxOf(item) : promptForItem(item) || syntaxOf(item)
     const widgetSkins = item.template === 'widget' && Array.isArray(item.skinPresets) && item.skinPresets.length > 1
       ? '可在末尾加｜风格=风格名，可选风格：' + item.skinPresets.map(p => p.label || p.key).filter(Boolean).join('/')
       : ''
@@ -370,14 +373,36 @@ export function compileReading(catalog, preview = false) {
     const defaultTextEffect = item.template === 'scene' && item.textEffect && item.textEffect !== 'none' && Object.hasOwn(TEXT_EFFECTS, item.textEffect)
       ? '默认字效：' + TEXT_EFFECTS[item.textEffect]
       : ''
-    const tarotHint = item.template === 'tarot'
+    const tarotHint = item.template === 'tarot' && preferences.feedback
       ? '故事中途指定牌时按上式写牌名、正位或逆位、关键词和牌义，直接展示牌面，接着叙事。若让玩家抽牌决定后续走向，在本轮故事末尾单独写【' + item.trigger + '｜随机｜占卜问题】（问题可省略），写完即停。玩家抽牌时才随机产生牌名和正逆位，不要预告或代抽。等收到玩家抽牌结果后，结合牌义和当前情境续写剧情。'
       : ''
     const photoHint = item.template === 'polaroid' ? '无配图时画面说明直接显影，宜简短。题字与日期或署名写在正面白边，抬头、副题、徽章、印章可定制相纸袋。' : ''
     lines.push([registryPrompt, item.note, tarotHint, photoHint, defaultTextEffect, materials, widgetSkins, item.art?.length > 1 && '可选画面：' + [...new Set(item.art.map(a => a.name))].join('、')].filter(Boolean).join('  '))
   }
   const enabled = preview || catalog.enabled
+  const nodes = new Map()
+  if (enabled && !conflicts.size && catalog.nodes?.length) {
+    const items = catalog.groups.flatMap(group => group.items)
+    const seen = new Set()
+    const repeated = new Set()
+    for (const node of catalog.nodes) {
+      if (seen.has(node?.id)) repeated.add(node.id)
+      seen.add(node?.id)
+    }
+    for (const raw of catalog.nodes) {
+      if (!raw || repeated.has(raw.id) || !active.has(raw.asset) || raw.enabled === false ||
+          (!preferences.feedback && raw.feedback !== 'local')) continue
+      // 旧绑定的素材可能在更新时已移除或改变模板，不能因此中断普通阅读。
+      let node
+      try { [node] = validateInteractionNodes([raw], items) } catch { continue }
+      nodes.set(node.id, node)
+      lines.push(nodePrompt(node, items.find(item => item.key === node.asset)))
+    }
+  }
   const extraHints = [
+    ...(preferences.frequency === 'rare' ? ['尽量少用互动卡片，只在关键情节使用。'] : []),
+    ...(preferences.frequency === 'often' ? ['情节合适时可多用互动卡片，不要求固定次数。'] : []),
+    ...(nodes.size ? ['仅可在对应素材的标记末尾引用下列节点，不得自创节点或选项。未引用节点时自由阅读。随机塔罗不可附加节点。'] : []),
     ...(hasScene ? [SCENE_TEXT_PROMPT] : []),
     ...(hasBuiltinInteractive ? [INTERACTIVE_SKIN_PROMPT] : [])
   ]
@@ -390,6 +415,8 @@ export function compileReading(catalog, preview = false) {
   ].join('\n')
   return {
     prompt,
+    nodes,
+    preferences,
     layout: activeLayout(catalog, preview),
     conflicts: [...conflicts],
     initials,
@@ -463,23 +490,45 @@ export function splitReading(text, compiled, streaming = false) {
     if (!item) continue
     const interactive = INTERACTIVE_TEMPLATES.includes(item.template)
     const suffix = raw.slice(close + 1).trim()
+    const lastField = rest.at(-1)
     if (suffix && !interactive) continue
     if (suffix) rest.push(...suffix.split(/\s+/))
-    const { fields, props } = peelProps(rest, interactive, item)
+    // 节点属于阅读器，不进入物理道具的字段或 Widget 属性。
+    const refs = interactive ? rest.filter(part => /^节点\s*[=＝]/.test(part)) : []
+    const nodeId = refs[0]?.replace(/^节点\s*[=＝]\s*/, '')
+    const { fields, props } = peelProps(refs.length ? rest.filter(part => !refs.includes(part)) : rest, interactive, item)
     const { min, max } = fieldBounds(item.template, item)
     const draw = item.template === 'tarot' && fields[0] === '随机'
-    if (fields.some(f => !f) || (draw ? fields.length > 2 : fields.length < min || fields.length > max)) continue
+    const malformed = fields.some(f => !f) || (draw ? fields.length > 2 : fields.length < min || fields.length > max)
+    if (malformed && !refs.length) continue
     if (line.index > start) result.push({ text: text.slice(start, line.index), start, initial })
     const image = item.image || item.art?.find(a => matches(a, fields[0])) || item.art?.[0]
-    const show = !(draw && streaming) && compiled.enabled && compiled.active.has(item.key) && (!item.art?.length || Boolean(image))
+    const show = !malformed && !(draw && streaming) && compiled.enabled && compiled.active.has(item.key) && (!item.art?.length || Boolean(image))
     const ornament = layoutOrnament(item, compiled.layout)
     const fallback = draw ? ['塔罗 · 等待抽牌', fields[1]].filter(Boolean).join('\n') : fields.join('\n') || (ornament && item.template === 'divider' ? '⁂' : item.name || word)
-    result.push({ item, image, fields, props, raw, start: line.index, show, fallback, ...(ornament ? { ornament } : {}) })
+    const block = { item, image, fields, props, raw, start: line.index, show, fallback, ...(ornament ? { ornament } : {}) }
+    if (refs.length && !streaming) {
+      const node = compiled.nodes?.get(nodeId)
+      if (!show || draw || refs.length !== 1 || refs[0] !== lastField || !node || node.asset !== item.key) {
+        block.nodeIssue = '互动节点或参数无效，已转为本地阅读。'
+      } else if (node.triggerAction === 'consume' && !isPlayerText(mapTemplateFields(item, fields)[node.field])) {
+        block.nodeIssue = '票面字段不能用作玩家发言，已转为本地阅读。'
+      } else block.node = node
+    }
+    if (compiled.preferences?.reducedMotion && interactive) block.reducedMotion = true
+    result.push(block)
     initial = show && item.template === 'chapter' && compiled.initials.has(item.group)
     start = line.index + line[0].length
   }
   if (!result.length) return null
   if (start < text.length) result.push({ text: text.slice(start), start, initial })
+  const waits = result.filter(block => block.node?.flow === 'wait')
+  for (const block of waits) {
+    if (waits.length > 1 || text.slice(block.start).trim() !== block.raw) {
+      delete block.node
+      block.nodeIssue = '本轮只能有一个等待节点，且须位于正文末尾。已转为本地阅读。'
+    }
+  }
   return result
 }
 

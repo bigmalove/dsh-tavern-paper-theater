@@ -152,7 +152,7 @@ export function mountPostcard(container, { block, skin, progress }) {
     progress.set(next ? 'back' : 'front')
     syncUi()
     cancelAnimationFrame(raf)
-    if (isReducedMotion()) {
+    if (block.reducedMotion || isReducedMotion()) {
       flip = next ? 1 : 0
       paint()
       return

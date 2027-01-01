@@ -45,7 +45,7 @@ function universalProps({ block, progress, readingMode, dark, plain }, width) {
     mode: readingMode,
     dark,
     plain,
-    reducedMotion: isReducedMotion(),
+    reducedMotion: block.reducedMotion || isReducedMotion(),
     plateScale: plateScale(item.template, width),
     state,
   }

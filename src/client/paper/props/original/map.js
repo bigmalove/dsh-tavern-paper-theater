@@ -1749,7 +1749,7 @@ button{appearance:none;-webkit-appearance:none;background:transparent;border:0;b
       this.hint = $('.hint')
       this.live = $('.sr')
       this.corner = $('.corner')
-      this.motion = motionPreference()
+      this.motion = motionPreference(block)
       this.spots.forEach((spot, i) => spot.setAttribute('aria-label', marks[i][2] + '，查看手记'))
       this.p = progress.get() === 'open' ? 3 : clamp(parseInt(progress.get()) || 0, 0, 3)
       this.zoom = 1

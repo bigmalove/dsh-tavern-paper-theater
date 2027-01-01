@@ -1,6 +1,7 @@
 import { createProgressStore } from './progress.js'
 import { cardEvents } from './card-events.js'
-import { compileReading, splitReading, templates, INTERACTIVE_TEMPLATES } from '../../shared/contract.js'
+import { mountChoice } from './choice.js'
+import { compileReading, splitReading, templates, INTERACTIVE_TEMPLATES, plainText } from '../../shared/contract.js'
 import { renderFolio } from './folio.js'
 import { ornamentBody } from './ornaments.js'
 import { animatePaper, watchArt, setPreviewMotion } from './effects.js'
@@ -151,7 +152,7 @@ export function mountCard(container, initial) {
   let rootNode = null
   let disposed = false
 
-  let progress, events, loading, storageWarning
+  let progress, events, loading, storageWarning, choice
   function startProgress(options) {
     progress?.dispose()
     cleanupProp()
@@ -183,6 +184,8 @@ export function mountCard(container, initial) {
   }
 
   function cleanupProp() {
+    choice?.dispose()
+    choice = null
     events?.dispose()
     propHandle?.dispose()
     propHandle = null
@@ -220,9 +223,33 @@ export function mountCard(container, initial) {
     const propMounter = useOriginal(block) ? mountOriginal : Object.hasOwn(PROP_MOUNTERS, t) ? PROP_MOUNTERS[t] : null
     if (propMounter && INTERACTIVE_TEMPLATES.includes(t)) {
       const skin = t === 'widget' ? (block.props || {}) : resolveSkin(item, props, dark)
-      events = cardEvents(block, progress, !initial.preview && initial.instance ? initial.watchTarot : undefined)
-      propHandle = propMounter(container, { block, skin, progress, events, preview: initial.preview, slot, dark, readingMode, plain, loadWidgetHtml })
-      rootNode = propHandle?.root || null
+      events = cardEvents(block, progress, !initial.preview && initial.instance ? initial.watchTarot : undefined,
+        value => choice?.ticketChanged(value))
+      if (plain && t !== 'tarot') {
+        const clue = t === 'ticket' && fields[3]
+        rootNode = el('div', { className: 'pt-plain', text: plainText(item, clue ? fields.slice(0, 3) : fields) })
+        if (t === 'ticket') {
+          const check = el('button', { type: 'button', className: 'pt-mgr-btn' })
+          const checked = () => progress.get() === 'checked'
+          const refresh = () => {
+            check.textContent = checked() ? '收起票根' : '检票'
+            check.setAttribute('aria-pressed', String(checked()))
+          }
+          check.addEventListener('click', () => {
+            events.emit({ action: checked() ? 'activate' : 'consume' })
+            refresh()
+          })
+          refresh()
+          rootNode.append(check)
+          if (clue) rootNode.append(el('details', null, el('summary', { text: '显示文字 · 票根线索' }), clue))
+        }
+        container.replaceChildren(rootNode)
+      } else {
+        propHandle = propMounter(container, { block, skin, progress, events, preview: initial.preview, slot, dark, readingMode,
+          plain, reducedMotion: block.reducedMotion, loadWidgetHtml })
+        rootNode = propHandle?.root || null
+      }
+      choice = mountChoice(container, { ...initial, block, plain }, progress)
       showWarning()
       return
     }
@@ -408,11 +435,11 @@ export function renderPreviewDocument(container, initial) {
         fragment.append(el('div', { className: cls, text: trimmed }))
         continue
       }
-      if (!block.show || plain) {
-        fragment.append(el('div', { className: 'pt-plain', text: block.fallback }))
+      if (!block.show || (plain && !block.node && !block.nodeIssue)) {
+        fragment.append(el('div', { className: 'pt-plain', text: [block.fallback, block.nodeIssue].filter(Boolean).join('\n') }))
         continue
       }
-      const key = JSON.stringify([block.start, block.item.key, block.item.template, block.raw])
+      const key = JSON.stringify([block.start, block.item.key, block.item.template, block.raw, block.node, block.nodeIssue, plain])
       keep.add(key)
       const effect = catalog.overrides?.[block.item.key] || block.item.effect
       let entry = mounted.get(key)

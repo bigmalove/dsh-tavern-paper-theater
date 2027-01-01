@@ -1004,7 +1004,7 @@ export function create(host, { frames = globalThis, prepared, artwork, block, pr
       this.word.append(sign)
       this.btn.setAttribute('aria-expanded', String(!!this.goal))
       this.caption.textContent = this.goal ? '收起信笺' : fields[0] + ' · 轻触火漆启信'
-      this.motion = motionPreference()
+      this.motion = motionPreference(block)
       this.btn.addEventListener('click', () => this.toggle(!this.goal))
       root.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && this.goal) {

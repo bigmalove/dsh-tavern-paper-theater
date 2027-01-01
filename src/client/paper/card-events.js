@@ -3,7 +3,7 @@ import { drawnCard } from '../../shared/tarot.js'
 import { normalizeCardEvent, rejectedReceipt as rejected } from '../../shared/interaction.js'
 
 // 只接受本次挂载的原生组件事件。Widget 的 state 消息不会经过这里。
-export function cardEvents(block, progress, watchTarot) {
+export function cardEvents(block, progress, watchTarot, ticketChanged) {
   const template = block.item.template
   const actions = getTemplateSpec(template)?.actions || []
   const random = template === 'tarot' && block.fields[0] === '随机'
@@ -25,6 +25,7 @@ export function cardEvents(block, progress, watchTarot) {
     if (!actions.includes(event?.action)) return rejected('invalid')
     if (template === 'ticket' && ['consume', 'activate'].includes(event.action)) {
       progress.set(event.action === 'consume' ? 'checked' : '')
+      ticketChanged?.(event.action === 'consume')
       return { status: 'local' }
     }
     if (!random || event.action !== 'draw' || !drawnCard(event)) return rejected('invalid')

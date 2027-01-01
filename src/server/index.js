@@ -8,7 +8,7 @@ import { auditWidgetHtml } from '../shared/widget-prompt.js'
 import { PAPER_PACK_LIMITS } from '../shared/pack.js'
 import { createPluginDataAdapter } from './store.js'
 import { createStandalonePaperTheater } from './service.js'
-import { MARKER_PATTERN } from '../shared/contract.js'
+import { createChoices } from './choices.js'
 
 export const name = 'dsh-tavern-paper-theater'
 export const inject = ['tavern']
@@ -71,6 +71,9 @@ export function apply(ctx) {
     readBuiltinAsset: readBuiltinAssetSafe
   })
 
+  const choices = createChoices(tavern, paper)
+  if (choices.settled) keep(tavern.onTurnSettled(choices.settled))
+
   async function notifyCatalogChanged(sessionId) {
     if (!sessionId || typeof tavern.publishState !== 'function') return
     try {
@@ -86,15 +89,7 @@ export function apply(ctx) {
   if (typeof tavern.handle === 'function') {
     const handle = createTransport(tavern, keep)
     // 只返回已提交正文的标记索引，不传出变量、原始正文或角色卡内容。
-    keep(handle('paper-theater:markers', async ({ sessionId, turn }) => {
-      if (!sessionId || !Number.isSafeInteger(turn) || turn < 1 || typeof tavern.getTurn !== 'function') return null
-      const row = await tavern.getTurn({ gameId: sessionId, turn })
-      if (!row || row.turn !== turn || typeof row.text !== 'string') return null
-      return {
-        turn, textVersion: row.textVersion, card: row.card?.id, branchId: row.branchId,
-        markers: Array.from(row.text.matchAll(MARKER_PATTERN), match => ({ raw: match[0].trim(), start: match.index }))
-      }
-    }))
+    keep(handle('paper-theater:markers', choices.markers))
 
     keep(handle('paper-theater:rpc', async (args = {}) => {
       const result = await paper.request(args)
@@ -153,6 +148,7 @@ export function apply(ctx) {
   }
 
   if (tavern.capabilities?.playerAction === 1 && typeof tavern.registerPlayerAction === 'function') {
+    if (choices.canSubmit) keep(tavern.registerPlayerAction({ name: 'choice', prepare: choices.prepare }))
     keep(tavern.registerPlayerAction({ name: 'tarot', prepare: prepareTarotAction }))
   }
 
@@ -164,7 +160,7 @@ export function apply(ctx) {
         position: 'after',
         target: 'story',
         writingReference: true,
-        text: async ({ gameId } = {}) => await paper.promptForGame(gameId)
+        text: choices.prompt
       }))
     } catch (error) {
       console.warn('[dsh-tavern-paper-theater] turnSection 注册失败:', error?.message || error)

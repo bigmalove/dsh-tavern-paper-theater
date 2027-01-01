@@ -1,15 +1,15 @@
-import { splitReading } from '../../shared/contract.js'
+import { INTERACTIVE_TEMPLATES, splitReading } from '../../shared/contract.js'
 import { cardInstance } from './card-instance.js'
 import { mountCard } from './mount.js'
 
-export function createRenderer({ React, loadPixi, loadScript, loadWidgetHtml }) {
+export function createRenderer({ React, loadPixi, loadScript, loadWidgetHtml, connectChoice }) {
   const h = React.createElement
 
-  function Card({ block, identity, instance, effect, slot, readingMode, plain }) {
+  function Card({ block, identity, instance, effect, slot, readingMode, plain, card }) {
     const hostRef = React.useRef(null)
     const mountedRef = React.useRef(null)
     const propsRef = React.useRef({ block, identity, instance, effect, slot, readingMode, plain, loadPixi, loadScript, loadWidgetHtml })
-    propsRef.current = { block, identity, instance, effect, slot, readingMode, plain, loadPixi, loadScript, loadWidgetHtml }
+    propsRef.current = { block, identity, instance, effect, slot, readingMode, plain, card, connectChoice, loadPixi, loadScript, loadWidgetHtml }
 
     // 必须在 useLayoutEffect 内同步挂载，避免原生阅读器首帧测出高度为 0。
     React.useLayoutEffect(() => {
@@ -24,7 +24,7 @@ export function createRenderer({ React, loadPixi, loadScript, loadWidgetHtml }) 
     }, [])
 
     React.useLayoutEffect(() => {
-      mountedRef.current?.update({ block, identity, instance, effect, slot, readingMode, plain, loadPixi, loadScript, loadWidgetHtml })
+      mountedRef.current?.update(propsRef.current)
     }, [block, identity, instance, effect, slot, readingMode, plain])
 
     return h('div', { ref: hostRef, className: 'pt-mount' })
@@ -45,10 +45,12 @@ export function createRenderer({ React, loadPixi, loadScript, loadWidgetHtml }) 
           ? h('div', { className: 'pt-initial', key: partKey }, node)
           : node
       }
-      if (!block.show || plain) {
-        return slot ? block.fallback : h('div', { key: partKey, className: 'pt-plain' }, block.fallback)
+      if (!block.show || plain && !block.node) {
+        const text = [block.fallback, block.nodeIssue].filter(Boolean).join('\n')
+        return slot ? text : h('div', { key: partKey, className: 'pt-plain' }, text)
       }
       const { item } = block
+      const asText = plain || Boolean(reading.compiled.preferences?.plain && INTERACTIVE_TEMPLATES.includes(item.template))
       const start = offset + block.start
       const oldKey = JSON.stringify([scope, key, start, item.key, block.raw])
       const context = typeof scope === 'object' ? scope : { gameId: scope, turn: 0 }
@@ -57,7 +59,8 @@ export function createRenderer({ React, loadPixi, loadScript, loadWidgetHtml }) 
       const id = instance?.id || oldKey
       const cardNode = h(Card, {
         block,
-        key: id,
+        key: JSON.stringify([id, block.node, block.nodeIssue, asText, block.reducedMotion]),
+        card: reading.catalog.card, plain: asText,
         identity: instance?.id, instance,
         slot,
         effect: reading.catalog.overrides?.[item.key] || item.effect

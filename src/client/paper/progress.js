@@ -27,6 +27,8 @@ function compatible(template, value) {
 export function createProgressStore(instance, template, warn = () => {}) {
   const version = getTemplateSpec(template)?.stateVersion || 1
   let state = '', key, disposed = false, touched = false
+  // 票面、页码等进度可以反复改变。选择另存，只记当前配置下的选项 ID，不保存草稿正文或行动回执。
+  const choices = new Map()
   function save() {
     if (!key || disposed) return
     try { localStorage.setItem(key, JSON.stringify({ template, version, value: state })) }
@@ -68,6 +70,22 @@ export function createProgressStore(instance, template, warn = () => {}) {
       state = value
       touched = true
       save()
+    },
+    getChoice(binding) {
+      if (disposed) return null
+      if (key) {
+        try { return localStorage.getItem(key + '.choice.' + binding) ?? choices.get(binding) }
+        catch { warn() }
+      }
+      return choices.get(binding)
+    },
+    setChoice(binding, id) {
+      if (disposed) return
+      choices.set(binding, id)
+      if (key) {
+        try { localStorage.setItem(key + '.choice.' + binding, id) }
+        catch { warn() }
+      }
     },
     dispose() { disposed = true }
   }

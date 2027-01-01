@@ -1069,7 +1069,7 @@ nav{display:flex;max-width:510px;align-items:center;justify-content:space-evenly
       this.fold = null
       this.drag = null
       this.frame = 0
-      this.reduce = motionPreference()
+      this.reduce = motionPreference(block)
       this.ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => this.fit()) : null
       this.resize = () => this.fit()
       this.hits.addEventListener('pointerdown', (e) => this.start(e))

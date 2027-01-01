@@ -93,6 +93,17 @@ export function createInteractionInstanceId({
   return 'pt-i-' + digest(stable({ gameId, ...(branchId == null ? {} : { branchId }), cardId, turn, textVersion, itemKey, sourceOffset, occurrence, raw }))
 }
 
+export function markerInstanceId({ gameId, branchId, card, turn, textVersion }, block, sourceOffset = block.start) {
+  return createInteractionInstanceId({
+    gameId, branchId, cardId: card, turn, textVersion, sourceOffset, itemKey: block.item.key, raw: block.raw
+  })
+}
+
+// 仅用于比对配置是否变化。行动权限始终由服务端从当前卡、正文和节点重新计算。
+export function nodeVersion(card, node) {
+  return digest(stable([card, node]))
+}
+
 /** 为可重试的动作请求生成稳定 ID。相同输入会得到相同 ID。 */
 export function createInteractionRequestId({
   gameId = '', turn = '', textVersion = '', instanceId = '', nodeId = '', event = {}
@@ -120,6 +131,10 @@ export function validateActionRequest(raw, context = {}) {
   if (context.textVersion !== undefined && !sameVersion(raw.textVersion, context.textVersion)) return { ok: false, reason: 'stale' }
   if (context.instanceId !== undefined && raw.instanceId !== context.instanceId) return { ok: false, reason: 'stale' }
   if (context.busy) return { ok: false, reason: 'busy' }
+  if (context.node?.id && context.node.id !== raw.nodeId) return { ok: false, reason: 'denied' }
+  if (event.action === 'select' && context.node?.options && !context.node.options.some(o => o.id === event.optionId)) {
+    return { ok: false, reason: 'invalid' }
+  }
   const allowed = Array.isArray(context.allowedActions)
     ? context.allowedActions
     : context.node?.triggerAction ? [context.node.triggerAction] : null

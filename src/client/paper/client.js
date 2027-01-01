@@ -24,6 +24,7 @@ import { magicLayoutScene } from '../../shared/magic-layout.js'
 import { createRenderer } from './render.js'
 import { MAX_WIDGET_HTML_BYTES } from '../../shared/widget-prompt.js'
 import { createWidgetStudio } from './widget-studio.js'
+import { createInteractionEditor } from './interaction-editor.js'
 
 const TEMPLATE_ORDER = [
   'scene', 'letter', 'postcard', 'ticket', 'telegram', 'map', 'diary', 'polaroid',
@@ -318,6 +319,7 @@ export function createPaperWeb(deps) {
   const { loadWidgetHtml } = widgetLoader
   const { project } = createRenderer({ ...deps, loadWidgetHtml })
   const widgetStudio = createWidgetStudio({ React, rpc })
+  const { Player, Author } = createInteractionEditor({ React, Switch, SwitchRow, Demo, Thumb })
   const read = sessionId => rpc('paperTheater', { op: 'read' }, sessionId)
   const saveRpc = (sessionId, payload) => rpc('paperTheater', { op: 'save', ...payload }, sessionId)
   const refreshers = new Set()
@@ -774,6 +776,8 @@ export function createPaperWeb(deps) {
             card: state.card,
             revision: state.revision,
             enabled: state.enabled,
+            nodes: state.nodes,
+            preferences: state.preferences,
             layoutStyle: state.layoutStyle,
             selected: state.selected,
             off: state.off,
@@ -1072,6 +1076,10 @@ export function createPaperWeb(deps) {
 
     function removeCustom(item) {
       if (!catalog || !item) return
+      if (catalog.nodes?.some(n => n.asset === item.key)) {
+        setDraftError('请先在人物卡节点中移除这件素材的绑定。')
+        return
+      }
       const nextCustom = (catalog.custom || []).filter(c => c.id !== item.id)
       const nextSelected = (catalog.selected || []).filter(k => k !== item.key)
       const nextOverrides = { ...(catalog.overrides || {}) }
@@ -1131,6 +1139,9 @@ export function createPaperWeb(deps) {
             h('span', null, '提示词占用'),
             h('span', null, '约 ' + Math.round(prompt.length * 0.7) + ' tokens')
           ),
+          h('div', { className: 'pt-choice-filters' },
+            h('button', { type: 'button', className: 'pt-mgr-create', onClick: () => pushPage({ page: 'player' }) }, '互动卡片与预设'),
+            h('button', { type: 'button', className: 'pt-mgr-create', onClick: () => pushPage({ page: 'author' }) }, '人物卡节点')),
           printsInfo && printsInfo.totalFiles > 0 && (() => {
             const totalMb = (printsInfo.totalBytes / 1048576).toFixed(1)
             const doneCount = printsInfo.installedFiles + (printsInfo.progress?.done || 0)
@@ -2022,6 +2033,15 @@ export function createPaperWeb(deps) {
       content = h('div', { className: 'pt-mgr-body' },
         loadError ? h('p', { role: 'alert', className: 'pt-mgr-alert' }, loadError) : '正在读取本卡素材…'
       )
+    } else if (current.page === 'player' || current.page === 'author') {
+      const player = current.page === 'player'
+      content = h('div', { className: 'pt-mgr' },
+        renderBar(player ? '互动卡片与预设' : '人物卡节点'),
+        h('div', { className: 'pt-mgr-body' },
+          h('p', { className: 'pt-mgr-sub' }, '当前人物卡 · ' + (cardName || catalog.card)),
+          (saveError || conflictText) && h('p', { className: 'pt-mgr-alert', role: 'alert' }, saveError || conflictText),
+          cardChanged ? h('p', { role: 'alert' }, '人物卡已改变，请重新打开') :
+            h(player ? Player : Author, { catalog, save: enqueueSave, preview: setQuickItem })))
     } else if (current.page === 'pack') content = renderPack()
     else if (current.page === 'editor') content = renderEditor()
     else if (current.page === 'preview') content = renderPreview()
@@ -2071,7 +2091,8 @@ export function createPaperWeb(deps) {
           plain: false
         })
       },
-        quickItem.template !== 'tarot' && quickItem.note && h('p', { className: 'pt-mgr-note' }, quickItem.note)
+        quickItem.template !== 'tarot' && quickItem.note && h('p', { className: 'pt-mgr-note' }, quickItem.note),
+        quickItem.plainText && h('details', null, h('summary', null, '查看纯文字样例'), h('div', { className: 'pt-plain' }, quickItem.plainText))
       )
     )
   }
