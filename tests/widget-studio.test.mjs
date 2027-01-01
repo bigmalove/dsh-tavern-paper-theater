@@ -118,3 +118,15 @@ test('widget-store 支持保存、纹理校验读取、版本追加与回退', a
   assert.match(restored.widget.html, /<title>Demo<\/title>/)
   assert.equal(restored.widget.version, 3)
 })
+
+test('新建小组件由工作台追问，草稿只带玩家的想法', async () => {
+  const { widgetConversation } = await import('../src/client/paper/widget-studio.js')
+  const empty = widgetConversation('  ')
+  assert.match(empty.promptText, /先问我一个/)
+  const idea = '撕开一张车票\n票根背面有暗号'
+  const draft = widgetConversation(' ' + idea + ' ')
+  assert.equal(draft.widgetId, '')
+  assert.ok(draft.promptText.endsWith(idea))
+  assert.equal(draft.title, '小组件 · 撕开一张车票')
+  for (const item of [empty, draft]) assert.doesNotMatch(item.promptText, /罗盘|mountComponent|tavern_paper_widget/)
+})

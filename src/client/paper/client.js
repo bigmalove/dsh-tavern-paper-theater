@@ -1196,7 +1196,7 @@ export function createPaperWeb(deps) {
             type: 'button',
             className: 'pt-mgr-create',
             onClick: () => pushPage({ page: 'studio', widgetId: '' })
-          }, '小组件设计工坊（提示词 / 卡片工作台 / 沙盒预览）'),
+          }, '小组件设计工坊'),
           h('div', { className: 'pt-mgr-actions pt-mgr-io-bar' },
             h('input', {
               key: 'import-' + importInputKey,

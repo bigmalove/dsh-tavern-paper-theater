@@ -1,6 +1,5 @@
-// 纸上剧场轻量小组件设计管理页：需求表单、提示词复制、卡片工作台跳转、纹理槽位上传/DSHT生图、版本回退与双模式沙盒预览。
+// 纸上剧场轻量小组件设计管理页：对话新建、提示词复制、卡片工作台跳转、纹理槽位上传/DSHT生图、版本回退与双模式沙盒预览。
 import {
-  DEFAULT_WIDGET_SPEC,
   MATERIAL_FAMILIES,
   WIDGET_EMBLEM_PRESETS,
   auditWidgetHtml,
@@ -9,6 +8,24 @@ import {
 } from '../../shared/widget-prompt.js'
 import { compileReading, splitReading } from '../../shared/contract.js'
 import { mountWidgetSandbox } from './props/widget-sandbox.js'
+
+function newSpec(name = '新组件') {
+  return normalizeWidgetSpec({
+    name, interaction: '按组件设计互动', fieldNames: ['内容'], sample: ['示例内容'],
+    skinPresets: [{ key: 'default', label: '默认' }], sampleTheme: '通用', textureSlots: []
+  })
+}
+
+export function widgetConversation(idea) {
+  const text = idea.trim()
+  return {
+    widgetId: '',
+    title: text ? '小组件 · ' + Array.from(text.split(/\r?\n/)[0]).slice(0, 20).join('') : '新建小组件',
+    promptText: text
+      ? '请帮我新建一个纸上剧场小组件。\n\n' + text
+      : '我想新建一个纸上剧场小组件。请先问我一个简单的问题，帮我想清楚要做什么。'
+  }
+}
 
 function cloneSpec(spec) {
   return JSON.parse(JSON.stringify(normalizeWidgetSpec(spec)))
@@ -165,7 +182,10 @@ export function createWidgetStudio({ React, rpc }) {
     const [widgets, setWidgets] = React.useState([])
     const [imageReady, setImageReady] = React.useState(false)
     const [selectedId, setSelectedId] = React.useState(initialWidgetId || '')
-    const [spec, setSpec] = React.useState(() => cloneSpec(DEFAULT_WIDGET_SPEC))
+    const [idea, setIdea] = React.useState('')
+    const [manual, setManual] = React.useState(false)
+    const creating = !selectedId && !manual
+    const [spec, setSpec] = React.useState(newSpec)
     const [html, setHtml] = React.useState('')
     const [versions, setVersions] = React.useState([])
     const [version, setVersion] = React.useState(1)
@@ -197,8 +217,8 @@ export function createWidgetStudio({ React, rpc }) {
       return () => { mountedRef.current = false }
     }, [])
 
-    const promptText = React.useMemo(() => buildWidgetDesignPrompt(spec), [spec])
-    const audit = React.useMemo(() => auditWidgetHtml(html, spec), [html, spec])
+    const promptText = React.useMemo(() => creating ? '' : buildWidgetDesignPrompt(spec), [creating, spec])
+    const audit = React.useMemo(() => html.trim() ? auditWidgetHtml(html, spec) : null, [html, spec])
 
     function syncDefaultTestLine(nextSpec) {
       setTestLine(`【${[nextSpec.trigger, ...(nextSpec.sample || [])].join('｜')}】`)
@@ -221,7 +241,11 @@ export function createWidgetStudio({ React, rpc }) {
 
     async function loadWidget(id) {
       if (!id) {
-        const fresh = cloneSpec(DEFAULT_WIDGET_SPEC)
+        const fresh = newSpec()
+        setManual(false)
+        setStatus('')
+        setError('')
+        setRightTab('host')
         resetTextureDrafts()
         setSelectedId('')
         setSpec(fresh)
@@ -243,6 +267,7 @@ export function createWidgetStudio({ React, rpc }) {
         const nextSpec = cloneSpec(w)
         resetTextureDrafts()
         setSelectedId(w.id)
+        setRightTab(w.html?.trim() ? 'host' : 'source')
         setSpec(nextSpec)
         setHtml(w.html || '')
         setVersions(Array.isArray(w.versions) ? w.versions : [])
@@ -299,8 +324,8 @@ export function createWidgetStudio({ React, rpc }) {
 
     function handleGoWorkbench() {
       const header = selectedId
-        ? `当前编辑的小组件 ID：\`${selectedId}\`（名称：${spec.name}，触发词：${spec.trigger}）。请先用 \`tavern_paper_widget\`（action: "get"）查看当前版本，再按下方需求完成或优化并保存回全局小组件库。\n\n`
-        : `目标：新建纸上剧场物理互动小组件「${spec.name}」（触发词：${spec.trigger}）。完成后请用 \`tavern_paper_widget\`（action: "save"）保存进全局小组件库。\n\n`
+        ? `当前编辑的小组件 ID：\`${selectedId}\`（名称：${spec.name}，触发词：${spec.trigger}）。请先用 \`paper_theater_widget\`（action: "get"）查看当前版本，再按下方需求完成或优化并保存回全局小组件库。\n\n`
+        : `目标：新建纸上剧场物理互动小组件「${spec.name}」（触发词：${spec.trigger}）。完成后请用 \`paper_theater_widget\`（action: "save"）保存进全局小组件库。\n\n`
       onOpenWorkbench?.({
         widgetId: selectedId || '',
         title: `小组件 · ${spec.name || '新建'}`,
@@ -441,6 +466,14 @@ export function createWidgetStudio({ React, rpc }) {
       if (!file) return
       try {
         const text = await file.text()
+        if (!text.trim()) throw new Error('文件为空，请选择有内容的 HTML 文件')
+        if (creating) {
+          const next = newSpec(file.name.replace(/\.html?$/i, '') || '新组件')
+          setSpec(next)
+          syncDefaultTestLine(next)
+          setManual(true)
+        }
+        setError('')
         setHtml(text)
         setRightTab('host')
         setStatus(`已导入 ${file.name}（点击「保存」写入全局小组件库）`)
@@ -458,9 +491,11 @@ export function createWidgetStudio({ React, rpc }) {
     }, [textures, texUploads])
 
     return h('div', { className: 'pt-studio' },
+      h('input', { ref: htmlImportRef, type: 'file', accept: '.html,.htm,text/html', className: 'pt-mgr-file', onChange: handleImportHtmlFile }),
       h('div', { className: 'pt-studio-bar' },
-        h('button', { type: 'button', className: 'pt-mgr-btn pt-mgr-back', 'aria-label': '返回', onClick: onBack }, '‹'),
-        h('select', {
+        h('button', { type: 'button', className: 'pt-mgr-btn pt-mgr-back', 'aria-label': '返回', onClick: manual && !selectedId ? () => loadWidget('') : onBack }, '‹'),
+        creating && !widgets.length ? h('strong', null, '新建小组件') : h('select', {
+          disabled: busy,
           className: 'pt-mgr-select pt-studio-picker',
           'aria-label': '选择小组件',
           value: selectedId,
@@ -486,18 +521,62 @@ export function createWidgetStudio({ React, rpc }) {
             onClick: handleRestore
           }, '回退')
         ),
-        h('button', { type: 'button', className: 'pt-mgr-btn pt-mgr-btn-pill', onClick: handleCopyPrompt }, copied ? '已复制提示词' : '复制提示词'),
-        h('button', { type: 'button', className: 'pt-mgr-btn pt-mgr-btn-pill', onClick: handleGoWorkbench }, '去卡片工作台设计'),
-        h('button', { type: 'button', className: 'pt-mgr-btn pt-studio-save-btn', disabled: busy, onClick: handleSave }, busy ? '处理中…' : '保存')
+        !creating && h('button', { type: 'button', className: 'pt-mgr-btn pt-mgr-btn-pill', onClick: handleGoWorkbench }, '在工作台修改'),
+        !creating && h('button', { type: 'button', className: 'pt-mgr-btn pt-studio-save-btn', disabled: busy, onClick: handleSave }, busy ? '处理中…' : '保存')
       ),
       (error || status) && h('div', { className: 'pt-studio-msg' },
         error && h('span', { role: 'alert', className: 'pt-mgr-alert' }, error),
         !error && status && h('span', { role: 'status', className: 'pt-mgr-ok' }, status)
       ),
-      h('div', { className: 'pt-studio-grid' },
-        // 左栏：需求规范与纹理槽位
-        h('div', { className: 'pt-studio-left' },
-          h('p', { className: 'pt-mgr-note' }, '在「卡片工作台」加载 /paper-widget Skill，或复制完整提示词到外部 Code 终端制作；完成后粘贴或导入 HTML 保存即可在正文沙盒中使用。'),
+      creating ? h('div', { className: 'pt-studio-start' },
+        h('div', { className: 'pt-studio-compose' },
+          h('svg', { width: 68, height: 54, viewBox: '0 0 68 54', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinejoin: 'round', 'aria-hidden': true },
+            h('path', { d: 'M7 23 30 6l23 17v24H7Z', fill: 'var(--dsh-ui-accent-soft)' }),
+            h('path', { d: 'M14 28V15h32v13L30 38Z', fill: 'var(--dsh-ui-surface-raised)' }),
+            h('path', { d: 'M7 23 30 38 53 23M7 47l17-13m12 0 17 13M21 22h18m-18 5h11M56 3q0 8 8 8-8 0-8 8 0-8-8-8 8 0 8-8Z' })
+          ),
+          h('h2', null, '想做什么小组件？'),
+          h('p', null, '写下想法，或留空让 AI 先问你。'),
+          h('div', { className: 'pt-studio-brief' },
+            h('textarea', {
+              'aria-label': '小组件想法（选填）', rows: 4, value: idea,
+              placeholder: '比如，一封盖着火漆的信，划开封口才能读到里面的秘密。',
+              onChange: e => setIdea(e.target.value)
+            }),
+            h('button', {
+              type: 'button', className: 'pt-mgr-btn pt-studio-save-btn',
+              disabled: busy, onClick: () => onOpenWorkbench(widgetConversation(idea))
+            }, '去卡片工作台 →')
+          ),
+          h('div', { className: 'pt-studio-alternatives' },
+            h('button', { type: 'button', className: 'pt-mgr-btn', onClick: () => htmlImportRef.current?.click() }, '导入 HTML'),
+            h('button', { type: 'button', className: 'pt-mgr-btn', onClick: () => {
+              setManual(true)
+              setRightTab('source')
+              setStatus('')
+              setError('')
+            } }, '手动编辑')
+          )
+        )
+      ) : h('div', { className: 'pt-studio-editor-body' },
+        audit && h('div', { className: 'pt-studio-audit', 'data-ok': audit.ok ? 'true' : 'false' },
+          h('strong', null, audit.ok ? `体检通过 · ${(audit.bytes / 1024).toFixed(1)} KiB` : `待处理 · ${(audit.bytes / 1024).toFixed(1)} KiB`),
+          h('div', { className: 'pt-studio-audit-list' },
+            audit.checks.filter(c => !c.ok).slice(0, 4).map(c => h('span', { key: c.id, className: 'pt-studio-audit-tag', 'data-level': c.level }, c.message))
+          )
+        ),
+        h('div', { className: 'pt-mgr-strip pt-studio-tabs' },
+          [['host', '正文预览'], ['demo', '独立预览'], ['source', '源码'], ['settings', '组件设置']].map(([key, label]) =>
+            h('button', {
+              key, type: 'button',
+              className: 'pt-mgr-btn' + (rightTab === key ? ' pt-mgr-btn-pill' : ''),
+              'aria-pressed': rightTab === key,
+              onClick: () => setRightTab(key)
+            }, label)
+          ),
+          h('button', { type: 'button', className: 'pt-mgr-btn', onClick: () => htmlImportRef.current?.click() }, '导入 .html')
+        ),
+        rightTab === 'settings' && h('div', { className: 'pt-studio-settings' },
           h('div', { className: 'pt-mgr-sec' }, '基础信息'),
           h('div', { className: 'pt-studio-row2' },
             h('label', { className: 'pt-studio-field' }, h('span', null, '组件名称'),
@@ -643,73 +722,53 @@ export function createWidgetStudio({ React, rpc }) {
           h('div', { className: 'pt-mgr-actions', style: { marginTop: '12px' } },
             h('button', { type: 'button', className: 'pt-mgr-btn', onClick: () => setPromptOpen(v => !v) },
               '完整提示词预览 ' + (promptOpen ? '⌃' : '⌄')),
+            h('button', { type: 'button', className: 'pt-mgr-btn', onClick: handleCopyPrompt }, copied ? '已复制提示词' : '复制提示词'),
             selectedId && h('button', { type: 'button', className: 'pt-mgr-btn pt-mgr-btn-danger', onClick: handleDelete }, '删除小组件')
           ),
           promptOpen && h('pre', { className: 'pt-mgr-prompt' }, promptText)
         ),
-        // 右栏：静态体检 + 三标签预览与源码接入
-        h('div', { className: 'pt-studio-right' },
-          h('div', { className: 'pt-studio-audit', 'data-ok': audit.ok ? 'true' : 'false' },
-            h('strong', null, audit.ok ? `体检通过 · ${(audit.bytes / 1024).toFixed(1)} KiB` : `待处理 · ${(audit.bytes / 1024).toFixed(1)} KiB`),
-            h('div', { className: 'pt-studio-audit-list' },
-              audit.checks.filter(c => !c.ok).slice(0, 4).map(c => h('span', { key: c.id, className: 'pt-studio-audit-tag', 'data-level': c.level }, c.message))
-            )
+        rightTab === 'host' && h('div', { className: 'pt-studio-panel' },
+          html.trim() && h('input', {
+            type: 'text', className: 'pt-mgr-input',
+            placeholder: '输入模拟 LLM 标记，例如 【触发词｜字段1｜字段2｜风格=…】',
+            value: testLine,
+            onChange: e => setTestLine(e.target.value)
+          }),
+          html.trim() && h('div', { className: 'pt-mgr-strip' },
+            [['book', '书卷'], ['quiet', '夜读'], ['stream', '连读']].map(([k, label]) =>
+              h('button', { key: k, type: 'button', className: 'pt-mgr-btn' + (previewMode === k ? ' pt-mgr-btn-pill' : ''), onClick: () => setPreviewMode(k) }, label)),
+            h('button', { type: 'button', className: 'pt-mgr-btn' + (previewDark ? ' pt-mgr-btn-pill' : ''), onClick: () => setPreviewDark(v => !v) }, previewDark ? '深色' : '浅色'),
+            h('button', { type: 'button', className: 'pt-mgr-btn' + (previewNarrow ? ' pt-mgr-btn-pill' : ''), onClick: () => setPreviewNarrow(v => !v) }, previewNarrow ? '390px 窄屏' : '宽屏'),
+            h('button', { type: 'button', className: 'pt-mgr-btn' + (reducedMotion ? ' pt-mgr-btn-pill' : ''), onClick: () => setReducedMotion(v => !v) }, '减少动效'),
+            h('button', { type: 'button', className: 'pt-mgr-btn' + (plain ? ' pt-mgr-btn-pill' : ''), onClick: () => setPlain(v => !v) }, '纯文本'),
+            h('button', { type: 'button', className: 'pt-mgr-btn', onClick: () => setResetKey(k => k + 1) }, '重置状态')
           ),
-          h('div', { className: 'pt-mgr-strip pt-studio-tabs' },
-            [['host', '宿主沙盒预览'], ['demo', '独立 Demo 预览'], ['source', 'HTML 源码 / 导入']].map(([key, label]) =>
-              h('button', {
-                key, type: 'button',
-                className: 'pt-mgr-btn' + (rightTab === key ? ' pt-mgr-btn-pill' : ''),
-                'aria-pressed': rightTab === key,
-                onClick: () => setRightTab(key)
-              }, label)
-            ),
-            h('input', { ref: htmlImportRef, type: 'file', accept: '.html,.htm,text/html', className: 'pt-mgr-file', onChange: handleImportHtmlFile }),
-            h('button', { type: 'button', className: 'pt-mgr-btn', onClick: () => htmlImportRef.current?.click() }, '导入 .html')
-          ),
-          rightTab === 'host' && h('div', { className: 'pt-studio-panel' },
-            h('input', {
-              type: 'text', className: 'pt-mgr-input',
-              placeholder: '输入模拟 LLM 标记，例如 【触发词｜字段1｜字段2｜风格=…】',
-              value: testLine,
-              onChange: e => setTestLine(e.target.value)
-            }),
-            h('div', { className: 'pt-mgr-strip' },
-              [['book', '书卷'], ['quiet', '夜读'], ['stream', '连读']].map(([k, label]) =>
-                h('button', { key: k, type: 'button', className: 'pt-mgr-btn' + (previewMode === k ? ' pt-mgr-btn-pill' : ''), onClick: () => setPreviewMode(k) }, label)),
-              h('button', { type: 'button', className: 'pt-mgr-btn' + (previewDark ? ' pt-mgr-btn-pill' : ''), onClick: () => setPreviewDark(v => !v) }, previewDark ? '深色' : '浅色'),
-              h('button', { type: 'button', className: 'pt-mgr-btn' + (previewNarrow ? ' pt-mgr-btn-pill' : ''), onClick: () => setPreviewNarrow(v => !v) }, previewNarrow ? '390px 窄屏' : '宽屏'),
-              h('button', { type: 'button', className: 'pt-mgr-btn' + (reducedMotion ? ' pt-mgr-btn-pill' : ''), onClick: () => setReducedMotion(v => !v) }, '减少动效'),
-              h('button', { type: 'button', className: 'pt-mgr-btn' + (plain ? ' pt-mgr-btn-pill' : ''), onClick: () => setPlain(v => !v) }, '纯文本'),
-              h('button', { type: 'button', className: 'pt-mgr-btn', onClick: () => setResetKey(k => k + 1) }, '重置状态')
-            ),
-            html.trim()
-              ? h(SandboxView, {
-                  spec, html, textures: previewTextures, testLine,
-                  mode: previewMode, dark: previewDark, reducedMotion, plain,
-                  narrow: previewNarrow, demoMode: false, resetKey, onDebugState: setDebugState
-                })
-              : h('div', { className: 'pt-studio-empty' }, '还没有 HTML。请点顶栏「去卡片工作台设计」，或复制提示词到外部 Code 终端制作后，点「导入 .html」或切到「HTML 源码」粘贴进来。'),
-            h('pre', { className: 'pt-studio-state' }, 'onStateChange：' + JSON.stringify(debugState || {}))
-          ),
-          rightTab === 'demo' && h('div', { className: 'pt-studio-panel' },
-            html.trim()
-              ? h(SandboxView, {
-                  spec, html, textures: previewTextures, testLine,
-                  mode: previewMode, dark: previewDark, reducedMotion, plain: false,
-                  narrow: false, demoMode: true, resetKey
-                })
-              : h('div', { className: 'pt-studio-empty' }, '尚未导入或粘贴 HTML。')
-          ),
-          rightTab === 'source' && h('div', { className: 'pt-studio-panel' },
-            h('textarea', {
-              className: 'pt-mgr-textarea pt-studio-code',
-              spellCheck: false,
-              placeholder: '粘贴零外部依赖的单文件 Demo HTML（需暴露 window.mountComponent 并判断 !window.__PAPER_HOST_BRIDGE__）',
-              value: html,
-              onChange: e => setHtml(e.target.value)
-            })
-          )
+          html.trim()
+            ? h(SandboxView, {
+                spec, html, textures: previewTextures, testLine,
+                mode: previewMode, dark: previewDark, reducedMotion, plain,
+                narrow: previewNarrow, demoMode: false, resetKey, onDebugState: setDebugState
+              })
+            : h('div', { className: 'pt-studio-empty' }, '导入 HTML 或在「源码」粘贴代码后即可预览。'),
+          html.trim() && h('pre', { className: 'pt-studio-state' }, 'onStateChange：' + JSON.stringify(debugState || {}))
+        ),
+        rightTab === 'demo' && h('div', { className: 'pt-studio-panel' },
+          html.trim()
+            ? h(SandboxView, {
+                spec, html, textures: previewTextures, testLine,
+                mode: previewMode, dark: previewDark, reducedMotion, plain: false,
+                narrow: false, demoMode: true, resetKey
+              })
+            : h('div', { className: 'pt-studio-empty' }, '尚未导入或粘贴 HTML。')
+        ),
+        rightTab === 'source' && h('div', { className: 'pt-studio-panel' },
+          h('textarea', {
+            className: 'pt-mgr-textarea pt-studio-code',
+            spellCheck: false,
+            placeholder: '粘贴零外部依赖的单文件 Demo HTML（需暴露 window.mountComponent 并判断 !window.__PAPER_HOST_BRIDGE__）',
+            value: html,
+            onChange: e => setHtml(e.target.value)
+          })
         )
       )
     )
