@@ -1,3 +1,5 @@
+import { isLayoutOrnament } from './layout.js'
+
 // 互动卡片的语义注册表。
 // 这里保存的是运行时契约，不会写入 dsh.paper-theater/1 的素材包。
 
@@ -169,7 +171,7 @@ function dynamicFieldKey(label, index, used) {
   return key
 }
 
-function syntaxForFields(trigger = '触发词', fields = []) {
+export function syntaxForFields(trigger = '触发词', fields = []) {
   return '【' + [trigger, ...fields.map(field => field.label + (field.required ? '' : '(可选)'))].join('｜') + '】'
 }
 
@@ -243,7 +245,12 @@ export function fieldsForTemplate(template, item = null) {
       return { key: dynamicFieldKey(label, index, used), label, type: 'text', required: index < min }
     })
   }
-  return (getTemplateSpec(template)?.fields || []).map(clone)
+  const fields = (getTemplateSpec(template)?.fields || []).map(clone)
+  if (template === 'divider' && isLayoutOrnament(template, item?.ornament)) {
+    const label = fields.find(field => field.key === 'label')
+    if (label) label.required = false
+  }
+  return fields
 }
 export const fieldSpecsForTemplate = fieldsForTemplate
 
@@ -256,14 +263,18 @@ export function exampleForTemplate(templateOrItem) {
 export const sampleForTemplate = exampleForTemplate
 export const exampleForItem = exampleForTemplate
 
+function fieldValue(values, field, index) {
+  if (Array.isArray(values)) return values[index] ?? ''
+  if (!values || typeof values !== 'object') return ''
+  const byKey = Object.hasOwn(values, field.key) ? values[field.key] : undefined
+  return byKey ?? (Object.hasOwn(values, field.label) ? values[field.label] : undefined) ?? ''
+}
+
 export function mapTemplateFields(templateOrItem, values = []) {
   const item = typeof templateOrItem === 'object' ? templateOrItem : null
   const template = item?.template || templateOrItem
   const fields = fieldsForTemplate(template, item)
-  const list = Array.isArray(values) ? values : null
-  const source = values && typeof values === 'object' && !Array.isArray(values) ? values : null
-  return Object.fromEntries(fields.map((field, index) => [field.key,
-    list ? list[index] ?? '' : source ? source[field.key] ?? source[field.label] ?? '' : '']))
+  return Object.fromEntries(fields.map((field, index) => [field.key, fieldValue(values, field, index)]))
 }
 export const parseTemplateFields = mapTemplateFields
 export const fieldsObject = mapTemplateFields
@@ -276,9 +287,8 @@ export function plainText(templateOrItem, values, { includeLabels = true, includ
   const title = item?.name || item?.trigger || template || '互动卡片'
   const lines = includeTitle ? [String(title)] : []
   fields.forEach((field, index) => {
-    const value = Array.isArray(list) ? list[index] : list && typeof list === 'object' ? list[field.key] : undefined
-    if (value === undefined || value === null || String(value) === '') return
-    lines.push(includeLabels ? field.label + '：' + String(value) : String(value))
+    const value = String(fieldValue(list, field, index))
+    if (value) lines.push(includeLabels ? field.label + '：' + value : value)
   })
   return lines.join('\n')
 }
@@ -292,9 +302,9 @@ export function promptForTemplate(templateOrItem) {
   const fields = fieldsForTemplate(spec.template, item)
   const syntax = syntaxForFields(item?.trigger || '触发词', fields)
   const registered = typeof spec.prompt === 'string' ? spec.prompt.trim() : ''
-  const defaultSyntax = syntaxForFields('触发词', fields)
-  if (registered.startsWith(defaultSyntax)) {
-    return syntax + registered.slice(defaultSyntax.length)
+  const registeredSyntax = syntaxForFields('触发词', spec.fields || [])
+  if (registered.startsWith(registeredSyntax)) {
+    return syntax + registered.slice(registeredSyntax.length)
   }
   return [syntax, registered].filter(Boolean).join(' ')
 }

@@ -136,10 +136,11 @@ test('构建、打 ZIP 并从独立安装目录运行纸上剧场：保存、重
   const edition = await rpc('widgetRuntimeHtml', { id: daily.widgetId })
   assert.equal(edition.html.match(/data:image\/webp;base64,/g)?.length, 4)
   const hat = magic.items.find(item => item.id === 'sorting-hat')
+  const editedSample = ['冬日分院礼', ...hat.sample.slice(1)]
   const changes = {
     card, revision, off, enabled: true, layoutStyle: 'harry-potter/hogwarts-library',
     selected: [...selected, ...magic.items.map(item => item.key)],
-    edits: { [hat.key]: { trigger: '旧分院帽', skin: 'velvet' } }
+    edits: { [hat.key]: { name: '旧帽子', trigger: '旧分院帽', sample: editedSample, skin: 'velvet' } }
   }
   await assert.rejects(rpc('save', { ...changes, layoutStyle: 'paper/hogwarts-library' }), /找不到所选排版风格/)
   await rpc('save', changes)
@@ -156,6 +157,10 @@ test('构建、打 ZIP 并从独立安装目录运行纸上剧场：保存、重
   const props = reloaded.groups.find(g => g.id === magic.id).items
   assert.equal(props[0].skin, 'velvet')
   assert.equal(props[0].trigger, '旧分院帽')
+  assert.equal(props[0].prompt, '【旧分院帽｜仪式｜学生｜判词｜学院】')
+  assert.deepEqual(props[0].example, editedSample)
+  assert.match(props[0].plainText, /^旧帽子\n仪式：冬日分院礼\n/)
+  assert.ok(compileReading(reloaded).prompt.includes(props[0].prompt))
   const blocks = splitReading(props.map(marker).join('\n'), compileReading(reloaded))
   const [issue] = splitReading('【预言家日报｜星期二｜猫头鹰罢工｜今晨无人收到信件。｜查一查阁楼。｜风格=银盐黑白】', compileReading(reloaded))
   assert.equal(issue.item.key, daily.key)

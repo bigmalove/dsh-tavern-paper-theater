@@ -1,7 +1,8 @@
-import { activeLayout, isLayoutOrnament, layoutOrnament } from './layout.js'
+import { activeLayout, layoutOrnament } from './layout.js'
 import {
   LEGACY_TEMPLATE_LABELS,
   fieldsForTemplate,
+  syntaxForFields,
   promptForItem,
   getTemplateSpec,
   annotateItem
@@ -14,6 +15,7 @@ export {
   listTemplateSpecs, categoryForTemplate, categoryOfTemplate, actionsForTemplate,
   fieldsForTemplate, fieldSpecsForTemplate, mapTemplateFields, parseTemplateFields,
   fieldsObject, exampleForTemplate, sampleForTemplate, exampleForItem,
+  syntaxForFields,
   plainText, toPlainText, renderPlainText, promptForTemplate, templatePrompt, promptForItem, categoryForItem,
   classifyItem, describeItem, annotateItem, buildInteractiveRegistry,
   createInteractiveRegistry, THEME_ITEM_CATEGORIES, THEME_ITEM_REGISTRY,
@@ -82,10 +84,6 @@ export const LEGACY_CHAPTER_BASE = Object.freeze({
 })
 
 export function fieldBounds(template, item = null) {
-  if (isLayoutOrnament(template, item?.ornament)) {
-    if (template === 'divider') return { min: 0, max: 1 }
-    if (template === 'chapter') return { min: 2, max: 3 }
-  }
   if (template === 'widget' && item && Array.isArray(item.fieldNames) && item.fieldNames.length) {
     const max = item.fieldNames.length
     const requestedMin = Number(item.minFields)
@@ -331,10 +329,7 @@ export const marker = item => '【' + [item.trigger, ...item.sample].join('｜')
 export const previewMarker = item => item.template === 'tarot' ? marker({ ...item, sample: ['随机'] }) : marker(item)
 export const syntaxOf = item => {
   if (item.template === 'dropcap') return '自动用于同组章首后的首段'
-  const all = fieldsForTemplate(item.template, item).map(field => field.label)
-  const { min } = fieldBounds(item.template, item)
-  const cols = all.map((name, idx) => idx >= min ? name + '(可选)' : name)
-  return '【' + [item.trigger, ...cols].join('｜') + '】'
+  return syntaxForFields(item.trigger, fieldsForTemplate(item.template, item))
 }
 export const matches = (item, value) => item.name === value || item.aliases?.includes(value)
 
@@ -367,9 +362,7 @@ export function compileReading(catalog, preview = false) {
     active.add(item.key)
     if (item.template === 'scene') hasScene = true
     if (item.template !== 'widget' && INTERACTIVE_TEMPLATES.includes(item.template)) hasBuiltinInteractive = true
-    const syntax = syntaxOf(item)
-    const registryPrompt = promptForItem(item)
-    const registryHint = registryPrompt.startsWith(syntax) ? registryPrompt.slice(syntax.length).trim() : registryPrompt
+    const registryPrompt = promptForItem(item) || syntaxOf(item)
     const widgetSkins = item.template === 'widget' && Array.isArray(item.skinPresets) && item.skinPresets.length > 1
       ? '可在末尾加｜风格=风格名，可选风格：' + item.skinPresets.map(p => p.label || p.key).filter(Boolean).join('/')
       : ''
@@ -381,7 +374,7 @@ export function compileReading(catalog, preview = false) {
       ? '故事中途指定牌时按上式写牌名、正位或逆位、关键词和牌义，直接展示牌面，接着叙事。若让玩家抽牌决定后续走向，在本轮故事末尾单独写【' + item.trigger + '｜随机｜占卜问题】（问题可省略），写完即停。玩家抽牌时才随机产生牌名和正逆位，不要预告或代抽。等收到玩家抽牌结果后，结合牌义和当前情境续写剧情。'
       : ''
     const photoHint = item.template === 'polaroid' ? '无配图时画面说明直接显影，宜简短。题字与日期或署名写在正面白边，抬头、副题、徽章、印章可定制相纸袋。' : ''
-    lines.push([syntax, registryHint, item.note, tarotHint, photoHint, defaultTextEffect, materials, widgetSkins, item.art?.length > 1 && '可选画面：' + [...new Set(item.art.map(a => a.name))].join('、')].filter(Boolean).join('  '))
+    lines.push([registryPrompt, item.note, tarotHint, photoHint, defaultTextEffect, materials, widgetSkins, item.art?.length > 1 && '可选画面：' + [...new Set(item.art.map(a => a.name))].join('、')].filter(Boolean).join('  '))
   }
   const enabled = preview || catalog.enabled
   const extraHints = [
@@ -580,7 +573,7 @@ export function applyItemEdits(groups, edits, artMap, resolve) {
         const normalized = normalizeTextEffect(edit.textEffect)
         if (normalized) item.textEffect = normalized
       }
-      return item
+      return annotateItem(item)
     })
   }))
 }

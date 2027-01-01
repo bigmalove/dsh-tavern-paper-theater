@@ -234,6 +234,7 @@ test('P0 注册表统一模板字段、分类、提示词和纯文本输出', ()
   assert.equal(theme.fields[3].required, false)
   assert.match(theme.plainText, /活点地图/)
   assert.match(theme.plainText, /地图名：霍格沃茨/)
+  assert.equal(theme.prompt, '【触发词｜地图名｜房间列表｜人物路线｜隐藏线索(可选)】')
 
   const registry = buildInteractiveRegistry({ items: [
     { id: 'ticket', template: 'ticket', name: '船票', sample: ['雾港', '白鹭岛', '午夜'], trigger: '船票' },
@@ -242,6 +243,14 @@ test('P0 注册表统一模板字段、分类、提示词和纯文本输出', ()
   assert.equal(registry.byCategory.operate.length, 2)
   assert.equal(registry.byCategory.browse.length, 0)
   assert.match(promptForTemplate({ template: 'ticket', trigger: '船票' }), /【船票｜出发地/)
+})
+
+test('纯文本与字段映射都支持中文标签，优先使用字段键并保留零值', () => {
+  const item = { template: 'widget', name: '温度计', fieldNames: ['读数', '单位', '备注'], minFields: 1 }
+  const values = Object.assign(Object.create({ 备注: '不应显示' }), { field1: 0, 读数: 30, field2: null, 单位: '摄氏度' })
+  assert.deepEqual(fieldsObject(item, values), { field1: 0, field2: '摄氏度', field3: '' })
+  assert.equal(describeItem(item).toPlainText(values), '温度计\n读数：0\n单位：摄氏度')
+  assert.equal(plainText('ticket', { 出发地: '雾港', to: '白鹭岛' }, { includeTitle: false, includeLabels: false }), '雾港\n白鹭岛')
 })
 
 test('P0 语义字段只在运行时派生，旧素材包往返保持 dsh.paper-theater/1', async () => {
