@@ -928,26 +928,41 @@ function printedFace(c, m, image, direction) {
   const w = image.naturalWidth, h = image.naturalHeight
   const foil = sheet(w, h)
   try {
-    const g = foil.getContext('2d', { willReadFrequently: true })
-    g.drawImage(image, 0, 0)
-    const pixels = g.getImageData(0, 0, w, h)
+    const foilContext = foil.getContext('2d', { willReadFrequently: true })
+    foilContext.drawImage(image, 0, 0)
+    const pixels = foilContext.getImageData(0, 0, w, h)
     const a = pixels.data
+    // 亮纸边和金色纹样多露箔，彩墨透出底色，深色刻线保持清晰。
+    const random = rng(42)
     for (let y = 0; y < h; y++) {
+      const brush = (random() - 0.5) * 0.065
       for (let x = 0; x < w; x++) {
         const i = (y * w + x) * 4
-        const gold = sat((Math.min(a[i], a[i + 1]) - a[i + 2] - 35) / 105)
+        const r = a[i], g = a[i + 1], b = a[i + 2]
+        const value = sat((0.3 * r + 0.6 * g + 0.1 * b - 32) / 180)
+        const neutral = sat(1 - (Math.max(r, g, b) - Math.min(r, g, b)) / 65)
+        const gold = sat((Math.min(r, g) - b - 35) / 105)
         const edge = x && y ? Math.max(Math.abs(a[i + 1] - a[i - 3]), Math.abs(a[i + 1] - a[i - w * 4 + 1])) : 0
-        a[i + 3] = Math.round((65 * gold + 0.38 * edge) * sat(a[i + 1] / 130))
+        const reflectance = 0.29 + 0.45 * neutral * value + 0.4 * gold + (0.25 * edge) / 255 + brush
+        a[i + 3] *= sat(Math.sqrt(value) * reflectance)
       }
     }
-    g.putImageData(pixels, 0, 0)
+    foilContext.putImageData(pixels, 0, 0)
+    // 扫描图的长宽比略有不同，内框与图像间的留白延续同一层金属。
+    const scale = Math.min((W - 96) / w, (H - 96) / h)
+    const width = w * scale, height = h * scale
+    const left = (W - width) / 2, top = (H - height) / 2
+    m.fillStyle = '#ffffffa6'
+    rect(m, 39, 39, W - 78, H - 78, 13)
+    m.rect(left, top, width, height)
+    m.fill('evenodd')
     for (const layer of [c, m]) {
       layer.save()
       if (/逆|revers|invert/i.test(direction)) {
         layer.translate(W, H)
         layer.rotate(PI)
       }
-      photo(layer, layer === c ? image : foil, 48, 48, W - 96, H - 96, false)
+      layer.drawImage(layer === c ? image : foil, left, top, width, height)
       layer.restore()
     }
   } finally {
@@ -1033,7 +1048,7 @@ function plate(s, f, img, face, q) {
     else if (face) front(c, m, s, f, img)
     else back(c, m, s, img)
     trim(c, m, s)
-    texture(c, s, s.grain)
+    texture(c, s, face && img.face ? s.grain * 0.25 : s.grain)
     let shade = stops(c.createLinearGradient(0, 0, W, H), [
       [0, '#fff2'],
       [0.27, '#fff0'],
