@@ -380,10 +380,7 @@ export function createPaperWeb(deps) {
   function QuickPreview({ item, onClose, preview, children }) {
     const stageRef = React.useRef(null)
     const boxRef = React.useRef(null)
-    const canFit = typeof ResizeObserver === 'function'
-    const [fit, setFit] = React.useState(canFit)
     React.useLayoutEffect(() => {
-      if (!fit) return
       const stage = stageRef.current
       const box = boxRef.current
       // 用未缩放的布局高度计算比例，图版加载、交互展开和窗口变化都会重新测量。
@@ -393,26 +390,25 @@ export function createPaperWeb(deps) {
         // 给取整误差留出一个像素，避免页脚底线被裁。
         box.style.transform = available > 1 && height > available ? 'scale(' + (available - 1) / height + ')' : ''
       }
+      resize()
+      if (typeof ResizeObserver !== 'function') {
+        // 旧版 WebView 也要跟随异步加载的内容调整预览。
+        const timer = setInterval(resize, 250)
+        return () => clearInterval(timer)
+      }
       const observer = new ResizeObserver(resize)
       observer.observe(stage)
       observer.observe(box)
-      resize()
-      return () => {
-        observer.disconnect()
-        box.style.transform = ''
-      }
-    }, [fit])
+      return () => observer.disconnect()
+    }, [])
     return h(LargeModal, {
       open: true,
       title: item.name,
       subtitle: item.template === 'tarot' ? '随机试抽 · 不会发送到对话' : syntaxOf(item),
       onClose,
-      className: 'pt-editor pt-quick-preview',
-      headerActions: canFit && h('button', {
-        type: 'button', className: 'pt-plugin-chip', onClick: () => setFit(value => !value)
-      }, fit ? '原尺寸' : '适应窗口')
+      className: 'pt-editor pt-quick-preview'
     },
-      h('div', { ref: stageRef, className: 'pt-quick-stage' + (fit ? ' is-fit' : '') },
+      h('div', { ref: stageRef, className: 'pt-quick-stage' },
         h('div', { ref: boxRef, className: 'pt-mgr-preview-box' }, preview)
       ),
       h('div', { className: 'pt-quick-notes' }, children)

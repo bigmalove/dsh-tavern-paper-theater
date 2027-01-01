@@ -149,10 +149,6 @@ const PLUGIN_SHELL_CSS = `
 .pt-quick-notes .pt-mgr-note { margin: 0; font-size: inherit; }
 .pt-quick-stage {
   min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-}
-.pt-quick-stage.is-fit {
   overflow: hidden;
   overflow: clip;
 }
@@ -322,7 +318,7 @@ function createReadingStore(callRpc) {
 }
 
 function LargeModalAdapter(props) {
-  const { open, embedded, title, subtitle, headerActions, onClose, className, children } = props
+  const { open, embedded, title, subtitle, onClose, className, children } = props
   useEffect(() => {
     if (!open || embedded || typeof document === 'undefined') return
     function onKey(ev) {
@@ -356,7 +352,6 @@ function LargeModalAdapter(props) {
         h('strong', null, title || '预览'),
         subtitle && h('div', { className: 'pt-plugin-embedded-sub' }, subtitle)
       ),
-      headerActions,
       h('button', { type: 'button', className: 'pt-plugin-chip', onClick: onClose }, '关闭')
     ),
     h('div', { className: 'pt-plugin-modal-body' }, children)

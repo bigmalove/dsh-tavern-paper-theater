@@ -12,7 +12,7 @@ function resolve(name) {
   }
 }
 
-test('组件包快速预览完整显示魔杖盒和书页，切换原尺寸可滚动且保留交互', async t => {
+test('快速预览标题栏只提供关闭按钮，魔杖盒和书页随窗口自动适配并保留交互', async t => {
   const modules = ['react', 'react-dom', 'react-dom/client']
   if (!['playwright', ...modules].every(resolve)) return t.skip('需要 Playwright、Chromium 和 React')
   const handlers = new Map()
@@ -63,6 +63,7 @@ test('组件包快速预览完整显示魔杖盒和书页，切换原尺寸可�
   const fit = async (width, height) => {
     await page.setViewportSize({ width, height })
     await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
+    assert.deepEqual(await dialog.locator('.pt-plugin-modal-head button').allTextContents(), ['关闭'])
     for (const target of [dialog, box, dialog.locator('.wc-sheet .foot'), dialog.locator('.pt-colophon'), note]) {
       const visible = await target.evaluate(node => new Promise(resolve => {
         const observer = new IntersectionObserver(([entry]) => {
@@ -79,14 +80,6 @@ test('组件包快速预览完整显示魔杖盒和书页，切换原尺寸可�
   await fit(1280, 1020)
   await fit(390, 844)
   await fit(740, 360)
-  await dialog.getByRole('button', { name: '原尺寸' }).click()
-  const stage = dialog.locator('.pt-quick-stage')
-  const scroll = await stage.evaluate(el => {
-    el.scrollTop = el.scrollHeight
-    return { top: el.scrollTop, gap: el.getBoundingClientRect().bottom - el.firstElementChild.getBoundingClientRect().bottom }
-  })
-  assert.ok(scroll.top > 0 && Math.abs(scroll.gap) < 1)
-  await dialog.getByRole('button', { name: '适应窗口' }).click()
   await fit(1366, 768)
   assert.equal(await dialog.locator('.wc-sheet').getAttribute('data-step'), '1')
   await dialog.getByRole('button', { name: '关闭', exact: true }).click()
