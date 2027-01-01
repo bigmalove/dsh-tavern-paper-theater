@@ -1,0 +1,920 @@
+{
+  "version": 1,
+  "pack": "harbor",
+  "name": "雾港手记",
+  "components": [
+    {
+      "key": "harbor/coast-etch",
+      "name": "海岸版画",
+      "template": "scene"
+    },
+    {
+      "key": "harbor/wax-letter",
+      "name": "火漆信封",
+      "template": "letter"
+    },
+    {
+      "key": "harbor/postcard",
+      "name": "互动明信片",
+      "template": "postcard"
+    },
+    {
+      "key": "harbor/ferry-ticket",
+      "name": "旧渡轮船票",
+      "template": "ticket"
+    },
+    {
+      "key": "harbor/secret-telegram",
+      "name": "雾港密电",
+      "template": "telegram"
+    },
+    {
+      "key": "harbor/antique-map",
+      "name": "古董航海图",
+      "template": "map"
+    },
+    {
+      "key": "harbor/private-diary",
+      "name": "私人手记",
+      "template": "diary"
+    },
+    {
+      "key": "harbor/bird-note",
+      "name": "燕鸥旁注",
+      "template": "aside"
+    },
+    {
+      "key": "paper/polaroid",
+      "name": "老照片",
+      "template": "polaroid"
+    },
+    {
+      "key": "paper/chapter-rule",
+      "name": "潮汐分隔",
+      "template": "divider"
+    },
+    {
+      "key": "paper/quotation",
+      "name": "引文",
+      "template": "quote"
+    },
+    {
+      "key": "paper/archive",
+      "name": "档案袋",
+      "template": "archive"
+    },
+    {
+      "key": "paper/newspaper",
+      "name": "报纸",
+      "template": "newspaper"
+    },
+    {
+      "key": "paper/scroll",
+      "name": "卷轴",
+      "template": "scroll"
+    },
+    {
+      "key": "paper/watch",
+      "name": "怀表",
+      "template": "watch"
+    }
+  ],
+  "styles": [],
+  "entries": {
+    "art-dial.webp": {
+      "file": "packs/harbor/art-dial-f6e1dee3791f4290.webp",
+      "bytes": 77022,
+      "sha256": "f6e1dee3791f42900b96d94d4f1dc0f8a07f89981e0cb99b5821e9e769cfb818"
+    },
+    "art-diary.webp": {
+      "file": "packs/harbor/art-diary-710bf0af63031a9c.webp",
+      "bytes": 101454,
+      "sha256": "710bf0af63031a9c7141faced4ea2406e5bf11fea61faaeefd4016852239427e"
+    },
+    "art-map.webp": {
+      "file": "packs/harbor/art-map-09bbb19e88baa25a.webp",
+      "bytes": 111632,
+      "sha256": "09bbb19e88baa25ac1308defc849eccc7fad38923f05e8306ba683ab3153d28a"
+    },
+    "art-scroll.webp": {
+      "file": "packs/harbor/art-scroll-128f9786b513d09a.webp",
+      "bytes": 28326,
+      "sha256": "128f9786b513d09ab0057093e5eba418850c2ca8f2953c3e746b275425450efd"
+    },
+    "art-seal.webp": {
+      "file": "packs/harbor/art-seal-d9e8157e4ae4ed22.webp",
+      "bytes": 25862,
+      "sha256": "d9e8157e4ae4ed223017ba225f8bede93d9b287e87119a1b4aba2cb460e18c3b"
+    },
+    "art-watch.webp": {
+      "file": "packs/harbor/art-watch-9a9995bcacdf995f.webp",
+      "bytes": 160574,
+      "sha256": "9a9995bcacdf995f2b5b0cc88172642e59f4cad0916ea9b25b7f3e8eafb19b3b"
+    },
+    "headland.webp": {
+      "file": "packs/harbor/headland-800d7e01e233634a.webp",
+      "bytes": 138766,
+      "sha256": "800d7e01e233634a1664ba08d28d23f8ad836311dd69b7248049a51bfbc496ec"
+    },
+    "steps.webp": {
+      "file": "packs/harbor/steps-7f367395a32c27cb.webp",
+      "bytes": 76988,
+      "sha256": "7f367395a32c27cb038d8bfa1735d5df2c19ce6fe2b3f7e21e10890c5824ae3d"
+    },
+    "tern.webp": {
+      "file": "packs/harbor/tern-aeee799bc31e48dc.webp",
+      "bytes": 22318,
+      "sha256": "aeee799bc31e48dcd86b61d83f1fcc38737f253f63ffd73605fd802808f4629d"
+    }
+  },
+  "prints": {
+    "letter:closed": {
+      "template": "letter",
+      "part": "closed",
+      "scale": 1.25,
+      "layers": {
+        "closed": {
+          "file": "letter-closed-5a6bf6574aa185a6.webp",
+          "width": 900,
+          "height": 595,
+          "bytes": 77026,
+          "w": 720,
+          "h": 476,
+          "d": 1.25,
+          "sha256": "5a6bf6574aa185a6f93b9a1587814c7aef1f2daa8019ab93ca7fcca0586bea45"
+        }
+      }
+    },
+    "letter:open": {
+      "template": "letter",
+      "part": "open",
+      "scale": 1.25,
+      "layers": {
+        "face": {
+          "file": "letter-face-da818d96291a25e4.webp",
+          "width": 760,
+          "height": 998,
+          "bytes": 97860,
+          "w": 608,
+          "h": 798,
+          "d": 1.25,
+          "sha256": "da818d96291a25e46818cedabc7e4973f8b4b85efb468d0deea555d28a104a00"
+        }
+      }
+    },
+    "letter:full": {
+      "template": "letter",
+      "part": "full",
+      "scale": 1.25,
+      "layers": {
+        "back": {
+          "file": "letter-back-f311b644ed9d96db.webp",
+          "width": 930,
+          "height": 613,
+          "bytes": 81468,
+          "w": 744,
+          "h": 490,
+          "d": 1.25,
+          "sha256": "f311b644ed9d96db63cf6a415056420c739d084f41d71b825058136d0165dffb"
+        },
+        "front": {
+          "file": "letter-front-f2a46ebc25aab696.webp",
+          "width": 825,
+          "height": 506,
+          "bytes": 61424,
+          "w": 660,
+          "h": 405,
+          "d": 1.25,
+          "sha256": "f2a46ebc25aab696d809ae961588281e765f1fe883dcedbd7886f0fb9c786ed3"
+        },
+        "lid": {
+          "file": "letter-lid-0a12ca8afc6213fe.webp",
+          "width": 825,
+          "height": 395,
+          "bytes": 35328,
+          "w": 660,
+          "h": 316,
+          "d": 1.25,
+          "sha256": "0a12ca8afc6213fe03e4f82ec71f21eddce2758c3caeb418056ecd2dea59ee52"
+        },
+        "liner": {
+          "file": "letter-liner-74b96111642371ae.webp",
+          "width": 825,
+          "height": 395,
+          "bytes": 27514,
+          "w": 660,
+          "h": 316,
+          "d": 1.25,
+          "sha256": "74b96111642371aeaf4f2fe6e79ccdfdb731594d5aa70380391336c14db996f4"
+        },
+        "face": {
+          "file": "letter-face-cf9d98cfbafa56b3.webp",
+          "width": 760,
+          "height": 998,
+          "bytes": 98686,
+          "w": 608,
+          "h": 798,
+          "d": 1.25,
+          "sha256": "cf9d98cfbafa56b327267a1ececdcfcfb810cbdd22163a3d588ff12f11487d1f"
+        },
+        "verso": {
+          "file": "letter-verso-6f00284124215ec2.webp",
+          "width": 760,
+          "height": 998,
+          "bytes": 71812,
+          "w": 608,
+          "h": 798,
+          "d": 1.25,
+          "sha256": "6f00284124215ec2ed38a74a05f5a2857acc3a1fdb767e0331f422f61601956d"
+        },
+        "closed": {
+          "file": "letter-closed-5a6bf6574aa185a6.webp",
+          "width": 900,
+          "height": 595,
+          "bytes": 77026,
+          "w": 720,
+          "h": 476,
+          "d": 1.25,
+          "sha256": "5a6bf6574aa185a6f93b9a1587814c7aef1f2daa8019ab93ca7fcca0586bea45"
+        }
+      }
+    },
+    "ticket:full": {
+      "template": "ticket",
+      "part": "full",
+      "scale": 1.125,
+      "layers": {
+        "base": {
+          "file": "ticket-base-60710e733091609a.webp",
+          "width": 956,
+          "height": 725,
+          "bytes": 146086,
+          "sha256": "60710e733091609a0766005b6924f4a4b18815cb0b79fd9fde82436f2805cdd5"
+        },
+        "stub": {
+          "file": "ticket-stub-b6832218c67865ae.webp",
+          "width": 331,
+          "height": 635,
+          "bytes": 55862,
+          "sha256": "b6832218c67865ae5113af5275caa397241daa6e9ec3372f141e9f50e10a291d"
+        },
+        "reverse": {
+          "file": "ticket-reverse-15bd6e8c7de9cdc9.webp",
+          "width": 331,
+          "height": 635,
+          "bytes": 40800,
+          "sha256": "15bd6e8c7de9cdc99534117f3f650cf8adcd70a42a440e89f4875f96c0cb34a3"
+        }
+      }
+    },
+    "telegram:full": {
+      "template": "telegram",
+      "part": "full",
+      "scale": 1.125,
+      "layers": {
+        "sheet": {
+          "file": "telegram-sheet-baad1c3d9f1cb0bd.webp",
+          "width": 900,
+          "height": 743,
+          "bytes": 122332,
+          "w": 800,
+          "h": 660,
+          "d": 1.125,
+          "sha256": "baad1c3d9f1cb0bdd57714ca4544fecd8fcb4ea59579ec088f15746d24d01f41"
+        },
+        "face": {
+          "file": "telegram-face-bda4aa73aae2abb9.webp",
+          "width": 763,
+          "height": 86,
+          "bytes": 9960,
+          "w": 678,
+          "h": 76,
+          "d": 1.125,
+          "sha256": "bda4aa73aae2abb918945fc8fc6e4192ec4a0e53c18838ae0c574aaa48ddba67"
+        },
+        "gum": {
+          "file": "telegram-gum-9104cd68d1f98e1a.webp",
+          "width": 763,
+          "height": 86,
+          "bytes": 8816,
+          "w": 678,
+          "h": 76,
+          "d": 1.125,
+          "sha256": "9104cd68d1f98e1adcf8b5e46b61e4ac40ce0a268603805a3b5993fabc2e147c"
+        }
+      }
+    },
+    "map:cover": {
+      "template": "map",
+      "part": "cover",
+      "scale": 1.125,
+      "layers": {
+        "cover": {
+          "file": "map-cover-0ee8a0c8745fdb5e.webp",
+          "width": 563,
+          "height": 725,
+          "bytes": 132250,
+          "sha256": "0ee8a0c8745fdb5ec2a8af3155b26ce203221c87131dd34c4c00d4e4dae248d8"
+        }
+      }
+    },
+    "map:chart": {
+      "template": "map",
+      "part": "chart",
+      "scale": 0.85,
+      "layers": {
+        "chart": {
+          "file": "map-chart-3746d65b3b63bed8.webp",
+          "width": 1800,
+          "height": 1160,
+          "bytes": 608192,
+          "sha256": "3746d65b3b63bed8a9c32f38d10697b05523d1195cf7ba2473685a74aa9bc4cd"
+        }
+      }
+    },
+    "diary:full": {
+      "template": "diary",
+      "part": "full",
+      "scale": 1.25,
+      "layers": {
+        "calf": {
+          "file": "diary-calf-62b30e50cc6810f2.webp",
+          "width": 415,
+          "height": 618,
+          "bytes": 24222,
+          "w": 332,
+          "h": 494,
+          "d": 1.25,
+          "sha256": "62b30e50cc6810f2f86e1265ed37ffcae11dd83460c43e415824443c45fdddba"
+        },
+        "cover": {
+          "file": "diary-cover-0d179d984107d58f.webp",
+          "width": 415,
+          "height": 618,
+          "bytes": 32826,
+          "w": 332,
+          "h": 494,
+          "d": 1.25,
+          "sha256": "0d179d984107d58fd9f3b5222d87a061f594b4d02758e89a5de84068b9b3c740"
+        },
+        "boardtrue": {
+          "file": "diary-boardtrue-a4ea52e4eec46347.webp",
+          "width": 415,
+          "height": 618,
+          "bytes": 5714,
+          "w": 332,
+          "h": 494,
+          "d": 1.25,
+          "sha256": "a4ea52e4eec46347fef5aa74bea2b1502595a05e264d1d30d574bc14970c1dee"
+        },
+        "boardfalse": {
+          "file": "diary-boardfalse-d8357fc61a6ac627.webp",
+          "width": 415,
+          "height": 618,
+          "bytes": 6110,
+          "w": 332,
+          "h": 494,
+          "d": 1.25,
+          "sha256": "d8357fc61a6ac62724553208a5b8c877dd68ece18bab1632b2cceed750a8acb1"
+        },
+        "rag": {
+          "file": "diary-rag-7dec381abcb236e3.webp",
+          "width": 415,
+          "height": 618,
+          "bytes": 12678,
+          "w": 332,
+          "h": 494,
+          "d": 1.25,
+          "sha256": "7dec381abcb236e3f37a470ecab3b6784c904b0e3222b1e921d1563e4f4c6e15"
+        },
+        "p0false": {
+          "file": "diary-p0false-f23dd01df4858266.webp",
+          "width": 400,
+          "height": 595,
+          "bytes": 14058,
+          "w": 320,
+          "h": 476,
+          "d": 1.25,
+          "sha256": "f23dd01df4858266270e8a5324d9d1262476ad60a792c46c497eda4f15ad5771"
+        },
+        "inside": {
+          "file": "diary-inside-5a9946956bb9e813.webp",
+          "width": 415,
+          "height": 618,
+          "bytes": 15368,
+          "w": 332,
+          "h": 494,
+          "d": 1.25,
+          "sha256": "5a9946956bb9e8138adaaeaf332f70f51fefe9eabe4ee89ae72042e17dacd03f"
+        }
+      }
+    },
+    "polaroid:full": {
+      "template": "polaroid",
+      "part": "full",
+      "scale": 1.125,
+      "layers": {
+        "face": {
+          "file": "polaroid-face-1070647742bb7a61.webp",
+          "width": 648,
+          "height": 788,
+          "bytes": 4946,
+          "w": 576,
+          "h": 700,
+          "d": 1.125,
+          "sha256": "1070647742bb7a616f92fc6e4719695f8ea28e0a7eb1c19a84e83fda41bd3e30"
+        },
+        "liner": {
+          "file": "polaroid-liner-3299f0cd97c526fc.webp",
+          "width": 716,
+          "height": 744,
+          "bytes": 6338,
+          "w": 636,
+          "h": 661,
+          "d": 1.125,
+          "sha256": "3299f0cd97c526fcf88daddcb52af3e0ba15e91349d27795c3a701d8ea782124"
+        }
+      }
+    },
+    "archive:closed:kraft": {
+      "template": "archive",
+      "part": "closed",
+      "scale": 1,
+      "skinPreset": "kraft",
+      "meta": {
+        "d": 1,
+        "emblem": "compass",
+        "blank": true,
+        "total": 0
+      },
+      "layers": {
+        "back": {
+          "file": "archive-back-c69438e55a25c5a7.webp",
+          "width": 700,
+          "height": 668,
+          "bytes": 41184,
+          "sha256": "c69438e55a25c5a77bfacff1eed156763871618b560e172cfe9339081c7fd12d"
+        },
+        "front": {
+          "file": "archive-front-7e46916736d88a91.webp",
+          "width": 700,
+          "height": 550,
+          "bytes": 37010,
+          "sha256": "7e46916736d88a911abef7bf1659bef6821cab0617071e51b9cd32ec75fd4001"
+        },
+        "face": {
+          "file": "archive-face-cfbcdc957f4d2447.webp",
+          "width": 700,
+          "height": 240,
+          "bytes": 16962,
+          "sha256": "cfbcdc957f4d2447279bbfb8d2e3e5287a930fd452ed272cfd4eef0d956b213a"
+        }
+      }
+    },
+    "archive:closed:cotton": {
+      "template": "archive",
+      "part": "closed",
+      "scale": 1,
+      "skinPreset": "cotton",
+      "meta": {
+        "d": 1,
+        "emblem": "compass",
+        "blank": true,
+        "total": 0
+      },
+      "layers": {
+        "back": {
+          "file": "archive-back-4fc2bcfcd96a5d3a.webp",
+          "width": 700,
+          "height": 668,
+          "bytes": 37964,
+          "sha256": "4fc2bcfcd96a5d3a22d793902b0f76e1909779add9d45dbd6ddd991e69027704"
+        },
+        "front": {
+          "file": "archive-front-8887736f267ad373.webp",
+          "width": 700,
+          "height": 550,
+          "bytes": 35036,
+          "sha256": "8887736f267ad3732b44d920854c631732540b15dda8959d76b0838a93b85272"
+        },
+        "face": {
+          "file": "archive-face-1b7af4ddb5565986.webp",
+          "width": 700,
+          "height": 240,
+          "bytes": 16660,
+          "sha256": "1b7af4ddb5565986c782307f771670f4c58326cf3503f2c2814aa198f558b067"
+        }
+      }
+    },
+    "archive:closed:leather": {
+      "template": "archive",
+      "part": "closed",
+      "scale": 1,
+      "skinPreset": "leather",
+      "meta": {
+        "d": 1,
+        "emblem": "compass",
+        "blank": true,
+        "total": 0
+      },
+      "layers": {
+        "back": {
+          "file": "archive-back-32362d42cc24caff.webp",
+          "width": 700,
+          "height": 668,
+          "bytes": 60084,
+          "sha256": "32362d42cc24caff4ee8b52a44cf602614b300c2fc574a66c308cf863f1083a0"
+        },
+        "front": {
+          "file": "archive-front-cbcaee682441c77f.webp",
+          "width": 700,
+          "height": 550,
+          "bytes": 54002,
+          "sha256": "cbcaee682441c77f315d4829c2316b5f9c3e972c8a6236bad98229ff17ec5827"
+        },
+        "face": {
+          "file": "archive-face-5e7ee61928c8e69f.webp",
+          "width": 700,
+          "height": 240,
+          "bytes": 22546,
+          "sha256": "5e7ee61928c8e69fd0811edaba17ac883742f112d66f1b72b71b93ead24a56c2"
+        }
+      }
+    },
+    "archive:closed:white": {
+      "template": "archive",
+      "part": "closed",
+      "scale": 1,
+      "skinPreset": "white",
+      "meta": {
+        "d": 1,
+        "emblem": "compass",
+        "blank": true,
+        "total": 0
+      },
+      "layers": {
+        "back": {
+          "file": "archive-back-156d2e72bb0cb89a.webp",
+          "width": 700,
+          "height": 668,
+          "bytes": 8948,
+          "sha256": "156d2e72bb0cb89ab701657d9abba65d657bcc8d3463b1976d0eab9ddbb0ca7e"
+        },
+        "front": {
+          "file": "archive-front-5009ef6ba08330b2.webp",
+          "width": 700,
+          "height": 550,
+          "bytes": 10758,
+          "sha256": "5009ef6ba08330b21226a42188f64bb525bdcbf47507c96e681d0f302e7ce0de"
+        },
+        "face": {
+          "file": "archive-face-c91c875a83bbdfa2.webp",
+          "width": 700,
+          "height": 240,
+          "bytes": 9096,
+          "sha256": "c91c875a83bbdfa2d0058fc9d77f7f0ef31eb41b245b14a26a1e590a9999d86a"
+        }
+      }
+    },
+    "archive:closed:night": {
+      "template": "archive",
+      "part": "closed",
+      "scale": 1,
+      "skinPreset": "night",
+      "meta": {
+        "d": 1,
+        "emblem": "compass",
+        "blank": true,
+        "total": 0
+      },
+      "layers": {
+        "back": {
+          "file": "archive-back-71d4b0f7452285a5.webp",
+          "width": 700,
+          "height": 668,
+          "bytes": 45838,
+          "sha256": "71d4b0f7452285a53555bacb5af80d489f2eddf8d7b1d9e105f8afcb46584f5e"
+        },
+        "front": {
+          "file": "archive-front-0bf39f715ca30754.webp",
+          "width": 700,
+          "height": 550,
+          "bytes": 40214,
+          "sha256": "0bf39f715ca30754be5226e139579eb56582046732531fab67978963dc749f78"
+        },
+        "face": {
+          "file": "archive-face-37c4664a773573d3.webp",
+          "width": 700,
+          "height": 240,
+          "bytes": 19082,
+          "sha256": "37c4664a773573d3278aac6983215522a7cc7f86aa94c1d07f3e341527474e04"
+        }
+      }
+    },
+    "watch:shell:古旧黄铜": {
+      "template": "watch",
+      "part": "shell",
+      "scale": 1.25,
+      "skinPreset": "古旧黄铜",
+      "meta": {
+        "k": 0
+      },
+      "layers": {
+        "outer": {
+          "file": "watch-outer-f76fea1f29734824.webp",
+          "width": 500,
+          "height": 500,
+          "bytes": 68210,
+          "sha256": "f76fea1f297348247fa17fbc750bd9f5542750aaa651a86e8a24d19620543f96"
+        },
+        "face": {
+          "file": "watch-face-e5dc0c89d52e6db1.webp",
+          "width": 500,
+          "height": 500,
+          "bytes": 43738,
+          "sha256": "e5dc0c89d52e6db1759f5a21b105d68568a73ebb892f71d659a1c6945cdf0c2d"
+        }
+      }
+    },
+    "watch:shell:拉丝冷银": {
+      "template": "watch",
+      "part": "shell",
+      "scale": 1.25,
+      "skinPreset": "拉丝冷银",
+      "meta": {
+        "k": 1
+      },
+      "layers": {
+        "outer": {
+          "file": "watch-outer-48e7c361c3438539.webp",
+          "width": 500,
+          "height": 500,
+          "bytes": 47894,
+          "sha256": "48e7c361c3438539ef9a89fa276a0955cd311a4980264278c0c15756c3fd9386"
+        },
+        "face": {
+          "file": "watch-face-43397de043a3169c.webp",
+          "width": 500,
+          "height": 500,
+          "bytes": 33746,
+          "sha256": "43397de043a3169c3beba7a97a7e3cbff31d25968ee4079a0547c3de71db50d7"
+        }
+      }
+    },
+    "watch:shell:哑光黑铁": {
+      "template": "watch",
+      "part": "shell",
+      "scale": 1.25,
+      "skinPreset": "哑光黑铁",
+      "meta": {
+        "k": 2
+      },
+      "layers": {
+        "outer": {
+          "file": "watch-outer-b55bfcf1e23fc069.webp",
+          "width": 500,
+          "height": 500,
+          "bytes": 47654,
+          "sha256": "b55bfcf1e23fc069e781dd90e3708f54142f0a2a53191e191766070a4cc3d1df"
+        },
+        "face": {
+          "file": "watch-face-e57977dabd301cdb.webp",
+          "width": 500,
+          "height": 500,
+          "bytes": 34802,
+          "sha256": "e57977dabd301cdbbec3b09b8de35ccbde20c5473ba7bdbaec4c030de9ae2705"
+        }
+      }
+    },
+    "watch:shell:鎏金珐琅": {
+      "template": "watch",
+      "part": "shell",
+      "scale": 1.25,
+      "skinPreset": "鎏金珐琅",
+      "meta": {
+        "k": 3
+      },
+      "layers": {
+        "outer": {
+          "file": "watch-outer-276e0699b66380c5.webp",
+          "width": 500,
+          "height": 500,
+          "bytes": 61228,
+          "sha256": "276e0699b66380c5ba3df163a1b2b7cc841b72c38a55b846c185385f846381f4"
+        },
+        "face": {
+          "file": "watch-face-433328946dc6aa63.webp",
+          "width": 500,
+          "height": 500,
+          "bytes": 47150,
+          "sha256": "433328946dc6aa630e9963fa6e14eeac73c4ca383b30ffb7ef31c16fcaa83d2d"
+        }
+      }
+    },
+    "watch:shell:温润青玉镶嵌": {
+      "template": "watch",
+      "part": "shell",
+      "scale": 1.25,
+      "skinPreset": "温润青玉镶嵌",
+      "meta": {
+        "k": 4
+      },
+      "layers": {
+        "outer": {
+          "file": "watch-outer-09fea7f25346aa84.webp",
+          "width": 500,
+          "height": 500,
+          "bytes": 44154,
+          "sha256": "09fea7f25346aa8486c2202cd3c73b9c797961009e82964b869403317a7bcf91"
+        },
+        "face": {
+          "file": "watch-face-d2222bd42eb4172b.webp",
+          "width": 500,
+          "height": 500,
+          "bytes": 41208,
+          "sha256": "d2222bd42eb4172bc3fc9e2b19c318a24e36d45e3c5c590eb6490b4f8bd2f3c5"
+        }
+      }
+    },
+    "newspaper:tile:news": {
+      "template": "newspaper",
+      "part": "tile",
+      "scale": 1,
+      "skinPreset": "news",
+      "meta": {
+        "key": "news"
+      },
+      "layers": {
+        "tile": {
+          "file": "newspaper-tile-dfc1edfd730a049f.webp",
+          "width": 384,
+          "height": 384,
+          "bytes": 148022,
+          "sha256": "dfc1edfd730a049f796071b72777f265437e339b25c05d82355d89363698d6f8"
+        }
+      }
+    },
+    "newspaper:tile:white": {
+      "template": "newspaper",
+      "part": "tile",
+      "scale": 1,
+      "skinPreset": "white",
+      "meta": {
+        "key": "white"
+      },
+      "layers": {
+        "tile": {
+          "file": "newspaper-tile-65dc788e9db3681c.webp",
+          "width": 384,
+          "height": 384,
+          "bytes": 88096,
+          "sha256": "65dc788e9db3681c398887416e8fee33a3efba4c95060539a96ff760cf305a4a"
+        }
+      }
+    },
+    "newspaper:tile:kraft": {
+      "template": "newspaper",
+      "part": "tile",
+      "scale": 1,
+      "skinPreset": "kraft",
+      "meta": {
+        "key": "kraft"
+      },
+      "layers": {
+        "tile": {
+          "file": "newspaper-tile-e9064f71d25729ff.webp",
+          "width": 384,
+          "height": 384,
+          "bytes": 163832,
+          "sha256": "e9064f71d25729ffdc3b8d922c0f9499a0bc880020ce13df73b80dc28d89441b"
+        }
+      }
+    },
+    "newspaper:tile:xuan": {
+      "template": "newspaper",
+      "part": "tile",
+      "scale": 1,
+      "skinPreset": "xuan",
+      "meta": {
+        "key": "xuan"
+      },
+      "layers": {
+        "tile": {
+          "file": "newspaper-tile-6b9ae89273ec3ff3.webp",
+          "width": 384,
+          "height": 384,
+          "bytes": 141986,
+          "sha256": "6b9ae89273ec3ff3c42760702d30098f9a86e9696213ac949f2c3c85ea1b05f6"
+        }
+      }
+    },
+    "newspaper:tile:night": {
+      "template": "newspaper",
+      "part": "tile",
+      "scale": 1,
+      "skinPreset": "night",
+      "meta": {
+        "key": "news"
+      },
+      "layers": {
+        "tile": {
+          "file": "newspaper-tile-dfc1edfd730a049f.webp",
+          "width": 384,
+          "height": 384,
+          "bytes": 148022,
+          "sha256": "dfc1edfd730a049f796071b72777f265437e339b25c05d82355d89363698d6f8"
+        }
+      }
+    },
+    "scroll:tile:parchment": {
+      "template": "scroll",
+      "part": "tile",
+      "scale": 1,
+      "skinPreset": "parchment",
+      "meta": {
+        "key": "parchment"
+      },
+      "layers": {
+        "tile": {
+          "file": "scroll-tile-ff79966dc373e8a6.webp",
+          "width": 512,
+          "height": 512,
+          "bytes": 11486,
+          "sha256": "ff79966dc373e8a6b9f6f9c997a9ac009cbdfc8434e9f92b1a7d5340b29ce8ca"
+        }
+      }
+    },
+    "scroll:tile:xuan": {
+      "template": "scroll",
+      "part": "tile",
+      "scale": 1,
+      "skinPreset": "xuan",
+      "meta": {
+        "key": "xuan"
+      },
+      "layers": {
+        "tile": {
+          "file": "scroll-tile-5cbf29f183d79bbe.webp",
+          "width": 512,
+          "height": 512,
+          "bytes": 13976,
+          "sha256": "5cbf29f183d79bbe3cae096e890e3ce74cbf1613d8e34170c8e64fb98644ed67"
+        }
+      }
+    },
+    "scroll:tile:cotton": {
+      "template": "scroll",
+      "part": "tile",
+      "scale": 1,
+      "skinPreset": "cotton",
+      "meta": {
+        "key": "cotton"
+      },
+      "layers": {
+        "tile": {
+          "file": "scroll-tile-8a6c56e9ec45795c.webp",
+          "width": 512,
+          "height": 512,
+          "bytes": 18502,
+          "sha256": "8a6c56e9ec45795ca1d4792ecccda2acc79d4f59026d6773692d2c2c13c36c87"
+        }
+      }
+    },
+    "scroll:tile:night": {
+      "template": "scroll",
+      "part": "tile",
+      "scale": 1,
+      "skinPreset": "night",
+      "meta": {
+        "key": "parchment"
+      },
+      "layers": {
+        "tile": {
+          "file": "scroll-tile-ff79966dc373e8a6.webp",
+          "width": 512,
+          "height": 512,
+          "bytes": 11486,
+          "sha256": "ff79966dc373e8a6b9f6f9c997a9ac009cbdfc8434e9f92b1a7d5340b29ce8ca"
+        }
+      }
+    },
+    "scroll:tile:draft": {
+      "template": "scroll",
+      "part": "tile",
+      "scale": 1,
+      "skinPreset": "draft",
+      "meta": {
+        "key": "parchment"
+      },
+      "layers": {
+        "tile": {
+          "file": "scroll-tile-ff79966dc373e8a6.webp",
+          "width": 512,
+          "height": 512,
+          "bytes": 11486,
+          "sha256": "ff79966dc373e8a6b9f6f9c997a9ac009cbdfc8434e9f92b1a7d5340b29ce8ca"
+        }
+      }
+    }
+  }
+}

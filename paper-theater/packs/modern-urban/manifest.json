@@ -1,0 +1,622 @@
+{
+  "version": 1,
+  "pack": "modern-urban",
+  "name": "现代都市",
+  "components": [
+    {
+      "key": "modern-urban/bistro-menu",
+      "name": "餐厅菜单",
+      "template": "widget"
+    },
+    {
+      "key": "modern-urban/business-card-case",
+      "name": "商务名片盒",
+      "template": "widget"
+    },
+    {
+      "key": "modern-urban/fridge-magnet-note",
+      "name": "冰箱磁贴便签",
+      "template": "widget"
+    },
+    {
+      "key": "modern-urban/jewelry-gift-box",
+      "name": "首饰礼盒",
+      "template": "widget"
+    },
+    {
+      "key": "modern-urban/keyring-door-tag",
+      "name": "钥匙串与门牌吊饰",
+      "template": "widget"
+    },
+    {
+      "key": "modern-urban/lipstick-compact",
+      "name": "口红与化妆镜",
+      "template": "widget"
+    },
+    {
+      "key": "modern-urban/mechanical-wristwatch",
+      "name": "机械腕表",
+      "template": "widget"
+    },
+    {
+      "key": "modern-urban/metal-flip-lighter",
+      "name": "金属翻盖打火机",
+      "template": "widget"
+    },
+    {
+      "key": "modern-urban/modern-electronic-safe",
+      "name": "现代电子保险箱",
+      "template": "widget"
+    },
+    {
+      "key": "modern-urban/modern-gift-box",
+      "name": "礼物包装盒",
+      "template": "widget"
+    },
+    {
+      "key": "modern-urban/modern-travel-suitcase",
+      "name": "行李箱与行李牌",
+      "template": "widget"
+    },
+    {
+      "key": "modern-urban/motorcycle-helmet-v2",
+      "name": "摩托车头盔",
+      "template": "widget"
+    },
+    {
+      "key": "modern-urban/pen-signature",
+      "name": "钢笔与签字文件",
+      "template": "widget"
+    },
+    {
+      "key": "modern-urban/personal-storage-box",
+      "name": "私人物品收纳盒",
+      "template": "widget"
+    },
+    {
+      "key": "modern-urban/room-keycard-sleeve",
+      "name": "房卡与卡套",
+      "template": "widget"
+    },
+    {
+      "key": "modern-urban/tabletop-photo-frame",
+      "name": "桌面相框",
+      "template": "widget"
+    },
+    {
+      "key": "modern-urban/universal-coffee-cup",
+      "name": "咖啡杯与杯套",
+      "template": "widget"
+    },
+    {
+      "key": "modern-urban/universal-desktop-calendar",
+      "name": "桌面台历",
+      "template": "widget"
+    },
+    {
+      "key": "modern-urban/universal-flower-bouquet",
+      "name": "花束与贺卡",
+      "template": "widget"
+    },
+    {
+      "key": "modern-urban/universal-perfume",
+      "name": "香水瓶",
+      "template": "widget"
+    },
+    {
+      "key": "modern-urban/universal-phone-voice-message",
+      "name": "手机语音留言",
+      "template": "widget"
+    },
+    {
+      "key": "modern-urban/universal-ticket-wallet",
+      "name": "通用票夹",
+      "template": "widget"
+    },
+    {
+      "key": "modern-urban/urban-chocolatier-box",
+      "name": "巧克力礼盒",
+      "template": "widget"
+    },
+    {
+      "key": "modern-urban/vehicle-dashboard",
+      "name": "汽车仪表盘",
+      "template": "widget"
+    },
+    {
+      "key": "modern-urban/whisky-bottle-glass",
+      "name": "威士忌酒瓶与酒杯",
+      "template": "widget"
+    },
+    {
+      "key": "paper/sticky-note",
+      "name": "手写便签",
+      "template": "note"
+    },
+    {
+      "key": "paper/receipt",
+      "name": "热敏小票",
+      "template": "receipt"
+    },
+    {
+      "key": "paper/phone",
+      "name": "手机聊天",
+      "template": "phone"
+    },
+    {
+      "key": "paper/vitals",
+      "name": "体征监护仪",
+      "template": "vitals"
+    }
+  ],
+  "styles": [],
+  "entries": {
+    "modern-urban/bistro-menu.txt": {
+      "file": "packs/modern-urban/bistro-menu-7505fa6122cb8ef4.txt",
+      "bytes": 238525,
+      "sha256": "7505fa6122cb8ef4d6cc639e487b22883bd04bc1c9619246119ef1fd75acb072"
+    },
+    "modern-urban/business-card-case.txt": {
+      "file": "packs/modern-urban/business-card-case-f193b879f6567d64.txt",
+      "bytes": 159973,
+      "sha256": "f193b879f6567d64c9afa9ca902e858d0f059893d58e22deec6a6fab86a58918"
+    },
+    "modern-urban/fridge-magnet-note.txt": {
+      "file": "packs/modern-urban/fridge-magnet-note-e4a8e7b2759f8537.txt",
+      "bytes": 131229,
+      "sha256": "e4a8e7b2759f8537801b3fdd0b20e0c74c531a939ca660bb2e80e3e110abf2db"
+    },
+    "modern-urban/jewelry-gift-box.txt": {
+      "file": "packs/modern-urban/jewelry-gift-box-6986e22886378557.txt",
+      "bytes": 455285,
+      "sha256": "6986e228863785577694f7019319f70cb904f1e4d61f1a5ed19f4f87a8486450"
+    },
+    "modern-urban/keyring-door-tag.txt": {
+      "file": "packs/modern-urban/keyring-door-tag-def385109fefebb1.txt",
+      "bytes": 278604,
+      "sha256": "def385109fefebb10a2932f2e1221a4e948325e305991868f4e562bb0af4aea9"
+    },
+    "modern-urban/lipstick-compact.txt": {
+      "file": "packs/modern-urban/lipstick-compact-d3f80e3ac47da31f.txt",
+      "bytes": 208727,
+      "sha256": "d3f80e3ac47da31f782700bccc636e1b933b4c399dcb83c0a7dbfc2074ce396b"
+    },
+    "modern-urban/mechanical-wristwatch.txt": {
+      "file": "packs/modern-urban/mechanical-wristwatch-066d6c6852b842bd.txt",
+      "bytes": 358638,
+      "sha256": "066d6c6852b842bd8ddb1764cae4ab4b6f5a9d2a74497bd054deb943c0858479"
+    },
+    "modern-urban/metal-flip-lighter.txt": {
+      "file": "packs/modern-urban/metal-flip-lighter-4dc5a3f22cbde922.txt",
+      "bytes": 168430,
+      "sha256": "4dc5a3f22cbde922a6fe14267cf50b2cc392bede2b95a40915159cc4800f4bfe"
+    },
+    "modern-urban/modern-electronic-safe.txt": {
+      "file": "packs/modern-urban/modern-electronic-safe-f57c865b46585c48.txt",
+      "bytes": 218642,
+      "sha256": "f57c865b46585c48899805191df7a25a46310109d0dd0cb881f8e913073c281c"
+    },
+    "modern-urban/modern-gift-box.txt": {
+      "file": "packs/modern-urban/modern-gift-box-30275b5e7c0ef80d.txt",
+      "bytes": 437252,
+      "sha256": "30275b5e7c0ef80d239243393c5ec73d01ffb27f95ce2b98fd3d1f037fcc5500"
+    },
+    "modern-urban/modern-travel-suitcase.txt": {
+      "file": "packs/modern-urban/modern-travel-suitcase-3baf166a53ef9fec.txt",
+      "bytes": 195613,
+      "sha256": "3baf166a53ef9fec570898cb726d1887418449c3257dd8bed9bd333a01e54db6"
+    },
+    "modern-urban/motorcycle-helmet-v2.txt": {
+      "file": "packs/modern-urban/motorcycle-helmet-v2-da61782b72e91750.txt",
+      "bytes": 219396,
+      "sha256": "da61782b72e91750b87f66e33b1721cf32a977148c34a071d267ab9232e2498b"
+    },
+    "modern-urban/pen-signature.txt": {
+      "file": "packs/modern-urban/pen-signature-e286669b82b72fbe.txt",
+      "bytes": 103672,
+      "sha256": "e286669b82b72fbe5b1e4b28e88aef94880fa5f32fd7fc303d8f08541af2ca51"
+    },
+    "modern-urban/personal-storage-box.txt": {
+      "file": "packs/modern-urban/personal-storage-box-fcd7fe50aad4c1c6.txt",
+      "bytes": 306765,
+      "sha256": "fcd7fe50aad4c1c65fda0d523774687d3e6f0fd04fbb86df180f4bc1525beb9a"
+    },
+    "modern-urban/room-keycard-sleeve.txt": {
+      "file": "packs/modern-urban/room-keycard-sleeve-37ee1b6023711117.txt",
+      "bytes": 194045,
+      "sha256": "37ee1b60237111173a7a56212424cb3046b15fdb1be6e81506ffd8d4efed6ec2"
+    },
+    "modern-urban/tabletop-photo-frame.txt": {
+      "file": "packs/modern-urban/tabletop-photo-frame-1bb9c7304e701bc4.txt",
+      "bytes": 243854,
+      "sha256": "1bb9c7304e701bc41c88e6113219fe6ad09231a993aab3954f1aad0911656214"
+    },
+    "modern-urban/universal-coffee-cup.txt": {
+      "file": "packs/modern-urban/universal-coffee-cup-d35def2b90b5d78a.txt",
+      "bytes": 331212,
+      "sha256": "d35def2b90b5d78a63fb197f0c888cc7545357466be2b1d60d4426ecf4b1fd21"
+    },
+    "modern-urban/universal-desktop-calendar.txt": {
+      "file": "packs/modern-urban/universal-desktop-calendar-99b20c6d73596733.txt",
+      "bytes": 285676,
+      "sha256": "99b20c6d735967339700e4dd0f8fb78cd2d9f21973822e7962ecbcf402ad6647"
+    },
+    "modern-urban/universal-flower-bouquet.txt": {
+      "file": "packs/modern-urban/universal-flower-bouquet-36c0462853dae01b.txt",
+      "bytes": 464997,
+      "sha256": "36c0462853dae01b05859c6fb5f040449f7cfe6d95ac603db8d245a025bd1ad5"
+    },
+    "modern-urban/universal-perfume.txt": {
+      "file": "packs/modern-urban/universal-perfume-fb7175a6ca4552d8.txt",
+      "bytes": 477958,
+      "sha256": "fb7175a6ca4552d83b3e829ef402f05e25a79f8e78cedfbc12b352e07de7a37e"
+    },
+    "modern-urban/universal-phone-voice-message.txt": {
+      "file": "packs/modern-urban/universal-phone-voice-message-bcf20a011f1506b4.txt",
+      "bytes": 54182,
+      "sha256": "bcf20a011f1506b40d1e10b2c49c0b147bc9974a9ca59303377e9056572212e5"
+    },
+    "modern-urban/universal-ticket-wallet.txt": {
+      "file": "packs/modern-urban/universal-ticket-wallet-85f1485f9a4e2e6c.txt",
+      "bytes": 604023,
+      "sha256": "85f1485f9a4e2e6c1bc0942c783848ddd8836ea963e5d0a53f56660d7cb8977c"
+    },
+    "modern-urban/urban-chocolatier-box.txt": {
+      "file": "packs/modern-urban/urban-chocolatier-box-e506768c57282fb6.txt",
+      "bytes": 358696,
+      "sha256": "e506768c57282fb611be1fca2974779b1e41c02c9f78fef0b741975ead088cd7"
+    },
+    "modern-urban/vehicle-dashboard.txt": {
+      "file": "packs/modern-urban/vehicle-dashboard-edbfc1ffa7bcd456.txt",
+      "bytes": 230451,
+      "sha256": "edbfc1ffa7bcd4562aeb8a96ef7c742f056fb2c9dff288a37f9d2eea3e2e385f"
+    },
+    "modern-urban/whisky-bottle-glass.txt": {
+      "file": "packs/modern-urban/whisky-bottle-glass-50bd013684508fcd.txt",
+      "bytes": 376568,
+      "sha256": "50bd013684508fcda1a520c937f745a681f6bd095e8d8a884ce670bebe4ad297"
+    }
+  },
+  "prints": {
+    "receipt:body:雾瓷白": {
+      "template": "receipt",
+      "part": "body",
+      "scale": 1,
+      "skinPreset": "雾瓷白",
+      "meta": {
+        "blankBody": true
+      },
+      "layers": {
+        "body": {
+          "file": "receipt-body-5162812f51e6b8a9.webp",
+          "width": 640,
+          "height": 400,
+          "bytes": 13970,
+          "sha256": "5162812f51e6b8a91ab7890c16ff28fd20873948f8302b56169082d69446eae5"
+        },
+        "paper": {
+          "file": "receipt-paper-c365fc50254eee32.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 74172,
+          "sha256": "c365fc50254eee320f02a1d337cf4b8cc2c8f37541600fb3718b84eb8241eea6"
+        },
+        "button": {
+          "file": "receipt-button-64de6b41ca06a48b.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 76824,
+          "sha256": "64de6b41ca06a48b3ce03856e806abdf3748680bdac2ef00fd5f4646e38e258f"
+        }
+      }
+    },
+    "receipt:body:曜石黑": {
+      "template": "receipt",
+      "part": "body",
+      "scale": 1,
+      "skinPreset": "曜石黑",
+      "meta": {
+        "blankBody": true
+      },
+      "layers": {
+        "body": {
+          "file": "receipt-body-a5c854ef44a263df.webp",
+          "width": 640,
+          "height": 400,
+          "bytes": 23592,
+          "sha256": "a5c854ef44a263df30c71423cab4081d5b2f9159327d5985847251e71b769d75"
+        },
+        "paper": {
+          "file": "receipt-paper-e5af84d83b143363.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 84764,
+          "sha256": "e5af84d83b143363ba1f35cd01a046f1ea660f27901faa04ed5090736cbcf537"
+        },
+        "button": {
+          "file": "receipt-button-64de6b41ca06a48b.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 76824,
+          "sha256": "64de6b41ca06a48b3ce03856e806abdf3748680bdac2ef00fd5f4646e38e258f"
+        }
+      }
+    },
+    "receipt:body:拉丝银": {
+      "template": "receipt",
+      "part": "body",
+      "scale": 1,
+      "skinPreset": "拉丝银",
+      "meta": {
+        "blankBody": true
+      },
+      "layers": {
+        "body": {
+          "file": "receipt-body-288cb6c3dc336d6c.webp",
+          "width": 640,
+          "height": 400,
+          "bytes": 16102,
+          "sha256": "288cb6c3dc336d6c86be5b13be612affa405b8d5b960a37125ba19118acb5a49"
+        },
+        "paper": {
+          "file": "receipt-paper-031ef526cf75c223.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 79874,
+          "sha256": "031ef526cf75c2236f3515ccdc3a1198a2470c7dbd4a4051125bec95d134779d"
+        },
+        "button": {
+          "file": "receipt-button-64de6b41ca06a48b.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 76824,
+          "sha256": "64de6b41ca06a48b3ce03856e806abdf3748680bdac2ef00fd5f4646e38e258f"
+        }
+      }
+    },
+    "receipt:body:冰川薄荷": {
+      "template": "receipt",
+      "part": "body",
+      "scale": 1,
+      "skinPreset": "冰川薄荷",
+      "meta": {
+        "blankBody": true
+      },
+      "layers": {
+        "body": {
+          "file": "receipt-body-70602a8bc58cd3d6.webp",
+          "width": 640,
+          "height": 400,
+          "bytes": 11404,
+          "sha256": "70602a8bc58cd3d636b3e1db7195fe3d1a31b9dcbdb54285fbc9605e6b5c048a"
+        },
+        "paper": {
+          "file": "receipt-paper-075eaac0b91c2024.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 72802,
+          "sha256": "075eaac0b91c2024953a8372d351556ebc9aa9c7ec98fc68c2ead47dabb35762"
+        },
+        "button": {
+          "file": "receipt-button-64de6b41ca06a48b.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 76824,
+          "sha256": "64de6b41ca06a48b3ce03856e806abdf3748680bdac2ef00fd5f4646e38e258f"
+        }
+      }
+    },
+    "receipt:body:深海蓝": {
+      "template": "receipt",
+      "part": "body",
+      "scale": 1,
+      "skinPreset": "深海蓝",
+      "meta": {
+        "blankBody": true
+      },
+      "layers": {
+        "body": {
+          "file": "receipt-body-d64f1fb936c03c64.webp",
+          "width": 640,
+          "height": 400,
+          "bytes": 15842,
+          "sha256": "d64f1fb936c03c6468e2c61926bec8b47853277b589175b9c994e62f8cec9bd8"
+        },
+        "paper": {
+          "file": "receipt-paper-be6b1da579717289.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 80648,
+          "sha256": "be6b1da5797172896506ba1ad2ecdf79c21e194c1bf5486f47a21bc8a02cda6c"
+        },
+        "button": {
+          "file": "receipt-button-64de6b41ca06a48b.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 76824,
+          "sha256": "64de6b41ca06a48b3ce03856e806abdf3748680bdac2ef00fd5f4646e38e258f"
+        }
+      }
+    },
+    "phone:tile:titanium": {
+      "template": "phone",
+      "part": "tile",
+      "scale": 1,
+      "skinPreset": "titanium",
+      "meta": {
+        "key": "titanium"
+      },
+      "layers": {
+        "tile": {
+          "file": "phone-tile-c2cf95f00594bbfa.webp",
+          "width": 192,
+          "height": 192,
+          "bytes": 25906,
+          "sha256": "c2cf95f00594bbfaa63798e7e3e4c135dafc9ffffde8e8117830dff18e249e1b"
+        }
+      }
+    },
+    "phone:tile:graphite": {
+      "template": "phone",
+      "part": "tile",
+      "scale": 1,
+      "skinPreset": "graphite",
+      "meta": {
+        "key": "graphite"
+      },
+      "layers": {
+        "tile": {
+          "file": "phone-tile-dbd7e903074667e5.webp",
+          "width": 192,
+          "height": 192,
+          "bytes": 45648,
+          "sha256": "dbd7e903074667e598ba8f1d772c0bc09cfd2b082fac138498e954a46eb992a6"
+        }
+      }
+    },
+    "phone:tile:ceramic": {
+      "template": "phone",
+      "part": "tile",
+      "scale": 1,
+      "skinPreset": "ceramic",
+      "meta": {
+        "key": "ceramic"
+      },
+      "layers": {
+        "tile": {
+          "file": "phone-tile-5f161130af7bf7a4.webp",
+          "width": 192,
+          "height": 192,
+          "bytes": 34284,
+          "sha256": "5f161130af7bf7a4580a3e8fc8f6e72195625b6171857b899a5c3021d0ade48a"
+        }
+      }
+    },
+    "phone:tile:frost": {
+      "template": "phone",
+      "part": "tile",
+      "scale": 1,
+      "skinPreset": "frost",
+      "meta": {
+        "key": "frost"
+      },
+      "layers": {
+        "tile": {
+          "file": "phone-tile-c89d7c9b96372abd.webp",
+          "width": 192,
+          "height": 192,
+          "bytes": 40358,
+          "sha256": "c89d7c9b96372abd442a41a2fb008c8609fd679b23c5dd0c8b1669483b838f4a"
+        }
+      }
+    },
+    "phone:tile:retro": {
+      "template": "phone",
+      "part": "tile",
+      "scale": 1,
+      "skinPreset": "retro",
+      "meta": {
+        "key": "retro"
+      },
+      "layers": {
+        "tile": {
+          "file": "phone-tile-423a09463b54930c.webp",
+          "width": 192,
+          "height": 192,
+          "bytes": 49210,
+          "sha256": "423a09463b54930c32d8509c3a8916e43d6e370b1c1398b0c4c53c8947a2760c"
+        }
+      }
+    },
+    "vitals:tile:white": {
+      "template": "vitals",
+      "part": "tile",
+      "scale": 1,
+      "skinPreset": "white",
+      "meta": {
+        "key": "white"
+      },
+      "layers": {
+        "tile": {
+          "file": "vitals-tile-4962bcce4f5119d4.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 91910,
+          "sha256": "4962bcce4f5119d41077da3827950ad7614db9a0841ce10d18fd9343db709271"
+        }
+      }
+    },
+    "vitals:tile:black": {
+      "template": "vitals",
+      "part": "tile",
+      "scale": 1,
+      "skinPreset": "black",
+      "meta": {
+        "key": "black"
+      },
+      "layers": {
+        "tile": {
+          "file": "vitals-tile-cd98dd049c96ac0b.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 93044,
+          "sha256": "cd98dd049c96ac0bd26af6a56aa7910bbe90bb0446fff2e53b06c813b57b1fcf"
+        }
+      }
+    },
+    "vitals:tile:grey": {
+      "template": "vitals",
+      "part": "tile",
+      "scale": 1,
+      "skinPreset": "grey",
+      "meta": {
+        "key": "grey"
+      },
+      "layers": {
+        "tile": {
+          "file": "vitals-tile-0a83c2e024c6d54f.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 84834,
+          "sha256": "0a83c2e024c6d54f99894a85aa4a03fdace7009abbf27c7d6321428cc96e2327"
+        }
+      }
+    },
+    "vitals:tile:crt": {
+      "template": "vitals",
+      "part": "tile",
+      "scale": 1,
+      "skinPreset": "crt",
+      "meta": {
+        "key": "crt"
+      },
+      "layers": {
+        "tile": {
+          "file": "vitals-tile-01d415a1eb74c6d4.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 92138,
+          "sha256": "01d415a1eb74c6d4d62ce82b40ad815683b60dc6fd31929748db586559ca4665"
+        }
+      }
+    },
+    "vitals:tile:blue": {
+      "template": "vitals",
+      "part": "tile",
+      "scale": 1,
+      "skinPreset": "blue",
+      "meta": {
+        "key": "blue"
+      },
+      "layers": {
+        "tile": {
+          "file": "vitals-tile-b9a458a816c219eb.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 92824,
+          "sha256": "b9a458a816c219ebc45609769b58f61c8a0454a6573a3d3f842bea26b293e97d"
+        }
+      }
+    }
+  }
+}
