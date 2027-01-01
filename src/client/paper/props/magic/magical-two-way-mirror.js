@@ -2,7 +2,7 @@ import { defineMagic } from './mount.js'
 
 export default defineMagic({
 images: [(__DSH_ART_PREFIX__ + 'harry-potter/magical-two-way-mirror-1.webp'), (__DSH_ART_PREFIX__ + 'harry-potter/magical-two-way-mirror-2.webp'), (__DSH_ART_PREFIX__ + 'harry-potter/magical-two-way-mirror-3.webp')]
-}, function mountMagicalTwoWayMirror({paperModule,resource,paperScope,listen,images,isBundledImage}) {
+}, function mountMagicalTwoWayMirror({paperModule,resource,paperScope,listen,images:atlasImages,isBundledImage}) {
 /*
   DSH Tavern · 纸上剧场 / 双面镜。仅有下列三个编译入口，值替换为完整 data URL 或原始 Base64。
   同源图对照（上传 2027-01-01，按提供者的实图叠合坐标，不推测物理尺寸）：
@@ -14,7 +14,7 @@ images: [(__DSH_ART_PREFIX__ + 'harry-potter/magical-two-way-mirror-1.webp'), (_
   onStateChange(snapshot,{type})；完成另发 mirror:complete。mask 为定长低分辨率擦除量，宿主可原样回填。
   preset / emblem 只作宿主元信息，绝不引入其他皮肤、徽图。labels 可覆写下方同名文案。
 */
-const mirrorStock=Object.freeze({frame:(__DSH_ART_PREFIX__ + 'harry-potter/magical-two-way-mirror-1.webp'),glass:(__DSH_ART_PREFIX__ + 'harry-potter/magical-two-way-mirror-2.webp'),mist:(__DSH_ART_PREFIX__ + 'harry-potter/magical-two-way-mirror-3.webp')});
+const mirrorStock=Object.freeze({frame:atlasImages[0],glass:atlasImages[1],mist:atlasImages[2]});
 (()=>{
 const keys=['frame','glass','mist'], sizes={frame:[525,1020,110992],glass:[374,538,41708],mist:[575,407,63000]};
 const sample='【双面镜｜岚舟｜雨停了。你那边的月亮，也落在水里了吗？｜岚舟｜抬头=】';

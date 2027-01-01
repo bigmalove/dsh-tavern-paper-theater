@@ -1,4 +1,5 @@
 /node_modules/
 /output/
 /assets/prints/
+/.media-cache/
 *.tmp-*

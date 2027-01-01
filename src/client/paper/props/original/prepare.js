@@ -1,4 +1,5 @@
 import { drawnCard, loadTarotFace, tarotFace } from '../../tarot-deck.js'
+import { imageSource } from '../../hosted-images.js'
 import { loadTextureImage } from '../surface.js'
 import { discardStill } from './still.js'
 import { hasAnimationWork } from './frames.js'
@@ -53,7 +54,7 @@ export function artworkKey({ block, props }) {
 async function loadArtwork(key) {
   if (!key || typeof __DSH_ART_PREFIX__ !== 'string') return null
   if (key.startsWith('tarot-')) return loadTarotFace(key)
-  const load = name => loadTextureImage(__DSH_ART_PREFIX__ + 'art-' + name + '.webp')
+  const load = name => imageSource(__DSH_ART_PREFIX__ + 'art-' + name + '.webp').then(loadTextureImage, () => null)
   if (key !== 'watch') return load(key)
   const [lid, dial] = await Promise.all([load('watch'), load('dial')])
   return lid && dial ? { lid, dial } : null

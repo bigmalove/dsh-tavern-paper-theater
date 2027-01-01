@@ -2,9 +2,9 @@ import { defineMagic } from './mount.js'
 
 export default defineMagic({
 images: [(__DSH_ART_PREFIX__ + 'harry-potter/gringotts-vault-1.webp'), (__DSH_ART_PREFIX__ + 'harry-potter/gringotts-vault-2.webp'), (__DSH_ART_PREFIX__ + 'harry-potter/gringotts-vault-3.webp'), (__DSH_ART_PREFIX__ + 'harry-potter/gringotts-vault-4.webp'), (__DSH_ART_PREFIX__ + 'harry-potter/gringotts-vault-5.webp'), (__DSH_ART_PREFIX__ + 'harry-potter/gringotts-vault-6.webp')]
-}, function mountGringottsVault({paperModule,resource,paperScope,listen,images}) {
+}, function mountGringottsVault({paperModule,resource,paperScope,listen,images:atlasImages}) {
 (function(){
-const ASSETS={frame:(__DSH_ART_PREFIX__ + 'harry-potter/gringotts-vault-1.webp'),door:(__DSH_ART_PREFIX__ + 'harry-potter/gringotts-vault-2.webp'),interior:(__DSH_ART_PREFIX__ + 'harry-potter/gringotts-vault-3.webp'),gear:(__DSH_ART_PREFIX__ + 'harry-potter/gringotts-vault-4.webp'),key:(__DSH_ART_PREFIX__ + 'harry-potter/gringotts-vault-5.webp'),bolt:(__DSH_ART_PREFIX__ + 'harry-potter/gringotts-vault-6.webp')};
+const ASSETS={frame:atlasImages[0],door:atlasImages[1],interior:atlasImages[2],gear:atlasImages[3],key:atlasImages[4],bolt:atlasImages[5]};
 const names=Object.keys(ASSETS), clean=x=>typeof x==='string'?x.trim():'';
 function parseVaultMarkup(input){
   const match=String(input??'').match(/【\s*金库门\s*(?:[|｜]([^】]*))?】/u);

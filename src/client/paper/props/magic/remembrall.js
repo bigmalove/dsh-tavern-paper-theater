@@ -2,7 +2,7 @@ import { defineMagic } from './mount.js'
 
 export default defineMagic({
 images: [(__DSH_ART_PREFIX__ + 'harry-potter/remembrall-1.webp'), (__DSH_ART_PREFIX__ + 'harry-potter/remembrall-2.webp'), (__DSH_ART_PREFIX__ + 'harry-potter/remembrall-3.webp'), (__DSH_ART_PREFIX__ + 'harry-potter/remembrall-4.webp')]
-}, function mountRemembrall({paperModule,resource,paperScope,listen,images,isBundledImage}) {
+}, function mountRemembrall({paperModule,resource,paperScope,listen,images:atlasImages,isBundledImage}) {
 /* Public API: mountComponent(element, options). Options may be patched with update().
    fields: [name, 'one；two', clue?, ...] or ['记忆球',name,tasks,clue,...] or [full markup].
    state.completed is a zero-based index array. taskKeys carries identity across edits/reordering.
@@ -12,7 +12,7 @@ images: [(__DSH_ART_PREFIX__ + 'harry-potter/remembrall-1.webp'), (__DSH_ART_PRE
    textures.shell: PNG data URI, local URL/string, URL, Blob/File, HTMLImageElement or ImageBitmap.
    Host-owned bitmaps are never closed. No remote resources are required. */
 (()=>{
-const SHELL_SRC = (__DSH_ART_PREFIX__ + 'harry-potter/remembrall-1.webp');
+const SHELL_SRC = atlasImages[0];
 const embedded = isBundledImage(SHELL_SRC) || /^data:image\/(?:png|webp)[;,]/i.test(SHELL_SRC);
 const defaults={name:'记忆球',open:'展开纸卷',close:'收起纸卷',list:'未竟之事',pending:'尚有 {n} 件未完成',clear:'诸事已了',empty:'暂无待办',clue:'线索',done:'已完成',todo:'待完成',check:'标记完成',restore:'恢复待办',missing:'尚未嵌入球壳原图',failed:'原图无法显示'};
 const artCSS=`
@@ -76,7 +76,7 @@ function button(cls){const b=node('button',cls);b.type='button';return b}
 // No shell pixels are sampled. No render loop, displacement filter or per-instance noise.
 let plates=null;
 // 三张独立烟层在制造阶段预计算并压缩，运行阶段仅按需解码共享贴图。
-function ink(){return plates||(plates=[(__DSH_ART_PREFIX__ + 'harry-potter/remembrall-2.webp'),(__DSH_ART_PREFIX__ + 'harry-potter/remembrall-3.webp'),(__DSH_ART_PREFIX__ + 'harry-potter/remembrall-4.webp')]);}
+function ink(){return plates||(plates=[atlasImages[1],atlasImages[2],atlasImages[3]]);}
 const mounts=new WeakMap();
 function mountComponent(root,options={}){
  if(!root||typeof root.append!=='function')throw new TypeError('需要有效的挂载节点');

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 构建、校验、本地安装与打包独立纸上剧场插件 dsh-tavern-paper-theater。
-import { createHash } from 'node:crypto'
+import { mediaCatalog, printCatalog, widgetPacks } from './scripts/media-assets.mjs'
 import { copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import os from 'node:os'
@@ -14,9 +14,6 @@ const PLUGIN_ROOT = path.dirname(fileURLToPath(import.meta.url))
 const TOKENS_CSS_FILE = path.join(PLUGIN_ROOT, 'src/styles/tokens.css')
 const PAPER_CSS_FILE = path.join(PLUGIN_ROOT, 'src/styles/paper.css')
 const LAYOUT_CSS_FILE = path.join(PLUGIN_ROOT, 'src/styles/folio.css')
-const PRINTS_DIR = path.join(PLUGIN_ROOT, 'src/shared/prints')
-
-const OUT_ASSETS_DIR = path.join(PLUGIN_ROOT, 'assets')
 const OUT_SKILL_FILE = path.join(PLUGIN_ROOT, 'skills/paper-widget/SKILL.md')
 const OUT_SERVER_FILE = path.join(PLUGIN_ROOT, 'lib/index.js')
 const OUT_CLIENT_FILE = path.join(PLUGIN_ROOT, 'client.js')
@@ -27,8 +24,6 @@ const DEFAULT_INSTALL_DIR = path.join(
   PLUGIN_ID
 )
 
-const PRINT_FILE_RE = /^[a-z]+-[a-zA-Z0-9]+-[a-f0-9]{16}\.webp$/
-const SHA256_RE = /^[a-f0-9]{64}$/
 const requireFromHere = createRequire(import.meta.url)
 
 function loadEsbuild() {
@@ -40,31 +35,6 @@ function loadEsbuild() {
     try { return load() } catch {}
   }
   throw new Error('找不到 esbuild，请在本目录运行 pnpm install 或 npm install -D esbuild')
-}
-
-async function loadPrintsManifest() {
-  const manifestPath = path.join(PRINTS_DIR, 'manifest.json')
-  const raw = await readFile(manifestPath, 'utf8').catch(() => '')
-  if (!raw) return null
-  const manifest = JSON.parse(raw)
-  const checked = new Set()
-  for (const entry of Object.values(manifest.entries || {})) {
-    for (const layer of Object.values(entry.layers || {})) {
-      if (!layer?.file || checked.has(layer.file)) continue
-      if (!PRINT_FILE_RE.test(layer.file)) throw new Error(`纸上剧场预制图文件名非法：${layer.file}`)
-      if (!Number.isInteger(layer.bytes) || layer.bytes <= 0) throw new Error(`纸上剧场预制图缺少有效字节数：${layer.file}`)
-      if (typeof layer.sha256 !== 'string' || !SHA256_RE.test(layer.sha256)) throw new Error(`纸上剧场预制图缺少有效 SHA-256：${layer.file}`)
-      const filePath = path.join(PRINTS_DIR, layer.file)
-      const info = await stat(filePath).catch(() => null)
-      if (info) {
-        if (info.size !== layer.bytes) throw new Error(`纸上剧场预制图字节数不匹配：${layer.file}`)
-        const sha = createHash('sha256').update(await readFile(filePath)).digest('hex')
-        if (sha !== layer.sha256) throw new Error(`纸上剧场预制图 SHA-256 不匹配：${layer.file}`)
-      }
-      checked.add(layer.file)
-    }
-  }
-  return manifest
 }
 
 async function writeIfChanged(targetPath, nextBytes, { check = false, label = targetPath } = {}) {
@@ -86,17 +56,6 @@ async function writeIfChanged(targetPath, nextBytes, { check = false, label = ta
   return true
 }
 
-async function syncAssets({ check = false } = {}) {
-  const names = (await readdir(OUT_ASSETS_DIR))
-    .filter(name => name.endsWith('.webp'))
-    .sort()
-  if (!names.length) throw new Error('assets/ 目录下缺少纸上剧场基础 WebP 素材')
-  const printsOutDir = path.join(OUT_ASSETS_DIR, 'prints')
-  // 预制 WebP 托管于 media-assets 分支按需下载，不打入插件安装包。
-  if (!check) await rm(printsOutDir, { recursive: true, force: true }).catch(() => {})
-  return { count: names.length, changed: 0 }
-}
-
 async function syncSkill({ check = false } = {}) {
   const raw = (await readFile(OUT_SKILL_FILE, 'utf8')).replace(/\r\n?/g, '\n')
   if (!/^name:\s*paper-widget\s*$/m.test(raw)) {
@@ -111,13 +70,17 @@ async function syncSkill({ check = false } = {}) {
   return { changed: false }
 }
 
-async function buildServer({ check = false } = {}) {
+async function buildServer(media, packs, { check = false } = {}) {
   const esbuild = loadEsbuild()
   const result = await esbuild.build({
     absWorkingDir: PLUGIN_ROOT,
     entryPoints: [path.join(PLUGIN_ROOT, 'src/server/index.js')],
     bundle: true,
     platform: 'node',
+    define: {
+      __DSH_BUILTIN_MEDIA__: JSON.stringify(media),
+      __DSH_WIDGET_PACKS__: JSON.stringify(packs)
+    },
     format: 'esm',
     target: 'node22',
     external: ['node:*'],
@@ -143,7 +106,7 @@ async function buildClient({ check = false } = {}) {
   const tokensCss = (await readFile(TOKENS_CSS_FILE, 'utf8')).replace(/\r\n?/g, '\n').trim()
   const paperCss = tokensCss + '\n' + (await readFile(PAPER_CSS_FILE, 'utf8')).replace(/\r\n?/g, '\n')
   const layoutCss = await readFile(LAYOUT_CSS_FILE, 'utf8')
-  const prints = await loadPrintsManifest()
+  const { manifest: prints } = await printCatalog()
 
   const hostExternalsPlugin = {
     name: 'dsh-host-externals',
@@ -217,7 +180,7 @@ async function buildClient({ check = false } = {}) {
 
 async function collectRuntimeFiles() {
   const files = []
-  for (const rel of ['package.json', 'cordis.patch.yml', 'README.md', 'LICENSE', 'lib/index.js', 'client.js']) {
+  for (const rel of ['package.json', 'cordis.patch.yml', 'README.md', 'LICENSE', 'lib/index.js', 'client.js', 'assets/tarot-sources.txt']) {
     const abs = path.join(PLUGIN_ROOT, rel)
     const info = await stat(abs).catch(() => null)
     if (info?.isFile()) files.push({ rel, abs })
@@ -231,7 +194,6 @@ async function collectRuntimeFiles() {
       else if (entry.isFile()) files.push({ rel, abs })
     }
   }
-  await walk(OUT_ASSETS_DIR, 'assets')
   await walk(path.join(PLUGIN_ROOT, 'skills'), 'skills')
   return files
 }
@@ -276,9 +238,11 @@ export async function installLocal(targetDir = DEFAULT_INSTALL_DIR) {
 }
 
 export async function buildAll({ check = false } = {}) {
-  const assets = await syncAssets({ check })
+  const packs = await widgetPacks()
+  const media = await mediaCatalog(packs)
+  const assets = { count: Object.keys(media).length, changed: 0 }
   const skill = await syncSkill({ check })
-  const server = await buildServer({ check })
+  const server = await buildServer(media, packs, { check })
   const client = await buildClient({ check })
   return { assets, skill, server, client }
 }

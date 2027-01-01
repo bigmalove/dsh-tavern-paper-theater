@@ -1,8 +1,46 @@
-// 静态模块只在挂载时初始化。图版和模板按实例隔离，查找不触碰宿主的同名节点。
-export function defineMagic({ css, templates, art, images }, setup) {
-  // 只信任当前道具在构建时声明的图片，不能按 URL 前缀放行用户贴图。
-  const isBundledImage = value => images?.includes(value) === true
+import { isHostedImage, imageSource } from '../../hosted-images.js'
+
+// 静态模块只在进入可见范围后读取本组件声明的图版。等待期间保留最后一次更新。
+export function defineMagic({ css, templates, art, images: sources }, setup) {
   return function mount(root, props) {
+    if (!sources?.some(isHostedImage)) return render(root, props, sources)
+    let disposed = false, instance
+    async function start() {
+      root.textContent = '正在读取道具…'
+      try {
+        const images = await Promise.all(sources.map(imageSource))
+        if (disposed) return
+        root.replaceChildren()
+        instance = render(root, props, images)
+      } catch {
+        if (disposed) return
+        const retry = document.createElement('button')
+        retry.type = 'button'
+        retry.textContent = '重试'
+        retry.onclick = start
+        root.replaceChildren('图版不可用。', ...(props.fields || []).map(String), retry)
+      }
+    }
+    void start()
+    return {
+      update(next) {
+        props = { ...props, ...next }
+        instance?.update(next)
+      },
+      dispose() {
+        disposed = true
+        instance?.dispose()
+      }
+    }
+  }
+
+  function render(root, props, images) {
+    const isBundledImage = value => images?.includes(value) === true
+    // 一些图版声明在 CSS 背景或 JSON 图层表里，仍只替换静态声明过的路径。
+    function resolveImages(value) {
+      if (images === sources) return value
+      return sources.reduce((text, src, i) => text.replaceAll(src, images[i]), value)
+    }
     const paperScope = root.getRootNode()
     const resources = new Map()
     function resource(id) {
@@ -13,7 +51,9 @@ export function defineMagic({ css, templates, art, images }, setup) {
         resources.set(id, template)
         return template
       }
-      if (art && Object.hasOwn(art, id)) return { textContent: art[id] }
+      if (art && Object.hasOwn(art, id)) {
+        return { textContent: resolveImages(art[id]) }
+      }
       return null
     }
     let style, handle
@@ -59,7 +99,7 @@ export function defineMagic({ css, templates, art, images }, setup) {
     try {
       if (css) {
         style = document.createElement('style')
-        style.textContent = css
+        style.textContent = resolveImages(css)
         paperScope.append(style)
       }
       const mountComponent = setup({ paperModule: {}, paperScope, resource, listen, images, isBundledImage, atlasFailed })

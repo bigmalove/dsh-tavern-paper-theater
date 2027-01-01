@@ -2,10 +2,10 @@ import { defineMagic } from './mount.js'
 
 export default defineMagic({
 images: [(__DSH_ART_PREFIX__ + 'harry-potter/monster-book-1.webp'), (__DSH_ART_PREFIX__ + 'harry-potter/monster-book-2.webp'), (__DSH_ART_PREFIX__ + 'harry-potter/monster-book-3.webp'), (__DSH_ART_PREFIX__ + 'harry-potter/monster-book-4.webp'), (__DSH_ART_PREFIX__ + 'harry-potter/monster-book-5.webp'), (__DSH_ART_PREFIX__ + 'harry-potter/monster-book-6.webp')]
-}, function mountMonsterBook({paperModule,resource,paperScope,listen,images,isBundledImage}) {
+}, function mountMonsterBook({paperModule,resource,paperScope,listen,images:atlasImages,isBundledImage}) {
 /* 组件可独立取出。只在此处装入原始裁片，绝不使用合图或远程地址。 */
 (()=>{
-const ART={front:(__DSH_ART_PREFIX__ + 'harry-potter/monster-book-1.webp'),inner:(__DSH_ART_PREFIX__ + 'harry-potter/monster-book-2.webp'),pages:(__DSH_ART_PREFIX__ + 'harry-potter/monster-book-3.webp'),upper:(__DSH_ART_PREFIX__ + 'harry-potter/monster-book-4.webp'),lower:(__DSH_ART_PREFIX__ + 'harry-potter/monster-book-5.webp'),spine:(__DSH_ART_PREFIX__ + 'harry-potter/monster-book-6.webp')};
+const ART={front:atlasImages[0],inner:atlasImages[1],pages:atlasImages[2],upper:atlasImages[3],lower:atlasImages[4],spine:atlasImages[5]};
 const keys=Object.keys(ART), pool=new Map(), owners=new WeakMap(), live=new Set();
 let mounts=0,unmounts=0,starts=0,releases=0,notified=false;
 const watchers=new Set();
