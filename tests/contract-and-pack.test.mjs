@@ -18,7 +18,11 @@ import {
   fieldsObject,
   plainText,
   promptForTemplate,
-  buildInteractiveRegistry
+  buildInteractiveRegistry,
+  registerTemplate,
+  categoryForItem,
+  mapTemplateFields,
+  fieldBounds
 } from '../src/shared/contract.js'
 import { createPrintsPackManager } from '../src/shared/prints-pack.js'
 import { packPaperTheaterArchive, unpackPaperTheaterArchive, readingGroup, PAPER_PACK_FORMAT } from '../src/shared/pack.js'
@@ -263,4 +267,32 @@ test('P0 语义字段只在运行时派生，旧素材包往返保持 dsh.paper-
   assert.match(hydrated.items[0].plainText, /旧信/)
   assert.match(hydrated.items[0].plainText, /标题：标题/)
   assert.doesNotThrow(() => structuredClone(hydrated.items[0]))
+})
+
+test('P0 注册表忽略旧语义投影并支持自定义字段边界', () => {
+  assert.equal(categoryForItem({ template: 'letter', category: 'info' }), 'reveal')
+  assert.deepEqual(mapTemplateFields('ticket', { from: '雾港', to: '白鹭岛', time: '午夜' }), {
+    from: '雾港', to: '白鹭岛', time: '午夜', clue: ''
+  })
+
+  const template = 'p0-custom-card'
+  registerTemplate({
+    template,
+    category: 'decide',
+    fields: [
+      { key: 'question', label: '问题', type: 'text', required: true },
+      { key: 'answer', label: '回答', type: 'richtext', required: false }
+    ],
+    actions: ['select'],
+    stateVersion: 2,
+    sample: ['要去哪里？']
+  })
+  assert.deepEqual(fieldBounds(template), { min: 1, max: 2 })
+  const group = customGroup([{ id: 'custom-base', template, name: '基础卡片', trigger: '基础卡片', sample: ['基础'] }], new Map(), [{
+    id: 'custom-card', base: 'custom-base', template,
+    name: '自定义卡片', trigger: '自定义卡片', sample: ['去北岸']
+  }], () => '')
+  assert.equal(group.items.length, 1)
+  assert.equal(group.items[0].category, 'decide')
+  assert.deepEqual(group.items[0].fields.map(field => field.key), ['question', 'answer'])
 })

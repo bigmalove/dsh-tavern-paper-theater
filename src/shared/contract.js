@@ -2,7 +2,9 @@ import { activeLayout, isLayoutOrnament, layoutOrnament } from './layout.js'
 import {
   LEGACY_TEMPLATE_LABELS,
   fieldsForTemplate,
-  promptForItem
+  promptForItem,
+  getTemplateSpec,
+  annotateItem
 } from './interactive-registry.js'
 
 export {
@@ -86,10 +88,18 @@ export function fieldBounds(template, item = null) {
   }
   if (template === 'widget' && item && Array.isArray(item.fieldNames) && item.fieldNames.length) {
     const max = item.fieldNames.length
-    const min = Math.max(1, Math.min(max, Number(item.minFields) || max))
+    const requestedMin = Number(item.minFields)
+    const min = Number.isFinite(requestedMin) ? Math.max(1, Math.min(max, Math.trunc(requestedMin))) : max
     return { min, max }
   }
   if (Object.hasOwn(FIELD_BOUNDS, template)) return FIELD_BOUNDS[template]
+  const registeredFields = fieldsForTemplate(template, item)
+  if (getTemplateSpec(template)) {
+    return {
+      min: registeredFields.filter(field => field.required).length,
+      max: registeredFields.length
+    }
+  }
   const n = Math.max(0, (templates[template]?.length || 1) - 1)
   return { min: n, max: n }
 }
@@ -583,7 +593,7 @@ export function customGroup(baseItems, artMap, entries, resolve) {
     const templateKey = entry.template || baseItems.find(item => item.id === entry.base)?.template
     const original = baseItems.find(item => (entry.base && item.id === entry.base) || item.template === templateKey)
       || ((templateKey === 'chapter' || entry.base === 'coast-heading') ? LEGACY_CHAPTER_BASE : null)
-    if (!original || !Object.hasOwn(templates, original.template) || original.template === 'dropcap') return null
+    if (!original || (!Object.hasOwn(templates, original.template) && !getTemplateSpec(original.template)) || original.template === 'dropcap') return null
     const template = original.template
     const { name, trigger, note, aliases, sample } = entry
     const item = {
@@ -661,7 +671,7 @@ export function customGroup(baseItems, artMap, entries, resolve) {
       const normalized = normalizeTextEffect(entry.textEffect)
       item.textEffect = normalized || original.textEffect || 'none'
     }
-    return item
+    return annotateItem(item)
   }).filter(Boolean)
   return {
     id,

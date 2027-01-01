@@ -160,6 +160,15 @@ const freezeSpec = raw => {
 const valid = (value, list) => typeof value === 'string' && list.includes(value)
 const safeTemplateKey = value => typeof value === 'string' && /^[a-z][a-z0-9_-]*$/.test(value)
 
+function dynamicFieldKey(label, index, used) {
+  const base = safeTemplateKey(label) ? label : 'field' + (index + 1)
+  let key = base
+  let suffix = 2
+  while (used.has(key)) key = base + '_' + suffix++
+  used.add(key)
+  return key
+}
+
 function syntaxForFields(trigger = '触发词', fields = []) {
   return '【' + [trigger, ...fields.map(field => field.label + (field.required ? '' : '(可选)'))].join('｜') + '】'
 }
@@ -172,7 +181,7 @@ export function validateTemplateSpec(raw) {
   const keys = new Set()
   for (const field of raw.fields) {
     if (!field || typeof field !== 'object' || !safeTemplateKey(field.key) || keys.has(field.key)) throw new TypeError('模板字段键重复或无效：' + raw.template)
-    if (typeof field.label !== 'string' || !field.label.trim()) throw new TypeError('模板字段标签无效：' + raw.template)
+    if (typeof field.label !== 'string' || !field.label.trim() || field.label.trim() !== field.label || /[【】｜|\r\n]/.test(field.label)) throw new TypeError('模板字段标签无效：' + raw.template)
     if (!valid(field.type, INTERACTIVE_FIELD_TYPES)) throw new TypeError('模板字段类型无效：' + field.key)
     if (typeof field.required !== 'boolean') throw new TypeError('模板字段 required 必须是布尔值：' + field.key)
     keys.add(field.key)
@@ -225,8 +234,14 @@ export function actionsForTemplate(template) { return [...(getTemplateSpec(templ
 
 export function fieldsForTemplate(template, item = null) {
   if (item?.template === 'widget' && Array.isArray(item.fieldNames) && item.fieldNames.length) {
-    const min = Math.max(1, Math.min(item.fieldNames.length, Number(item.minFields) || item.fieldNames.length))
-    return item.fieldNames.map((label, index) => ({ key: safeTemplateKey(label) ? label : 'field' + (index + 1), label: String(label || '字段' + (index + 1)), type: 'text', required: index < min }))
+    const count = item.fieldNames.length
+    const requestedMin = Number(item.minFields)
+    const min = Number.isFinite(requestedMin) ? Math.max(1, Math.min(count, Math.trunc(requestedMin))) : count
+    const used = new Set()
+    return item.fieldNames.map((rawLabel, index) => {
+      const label = String(rawLabel || '字段' + (index + 1)).trim() || '字段' + (index + 1)
+      return { key: dynamicFieldKey(label, index, used), label, type: 'text', required: index < min }
+    })
   }
   return (getTemplateSpec(template)?.fields || []).map(clone)
 }
@@ -245,8 +260,10 @@ export function mapTemplateFields(templateOrItem, values = []) {
   const item = typeof templateOrItem === 'object' ? templateOrItem : null
   const template = item?.template || templateOrItem
   const fields = fieldsForTemplate(template, item)
-  const list = Array.isArray(values) ? values : []
-  return Object.fromEntries(fields.map((field, index) => [field.key, list[index] ?? '']))
+  const list = Array.isArray(values) ? values : null
+  const source = values && typeof values === 'object' && !Array.isArray(values) ? values : null
+  return Object.fromEntries(fields.map((field, index) => [field.key,
+    list ? list[index] ?? '' : source ? source[field.key] ?? source[field.label] ?? '' : '']))
 }
 export const parseTemplateFields = mapTemplateFields
 export const fieldsObject = mapTemplateFields
@@ -274,15 +291,18 @@ export function promptForTemplate(templateOrItem) {
   if (!spec) return ''
   const fields = fieldsForTemplate(spec.template, item)
   const syntax = syntaxForFields(item?.trigger || '触发词', fields)
-  const hint = PROMPT_HINT_BY_TEMPLATE[spec.template]
-  return [syntax, hint].filter(Boolean).join(' ')
+  const registered = typeof spec.prompt === 'string' ? spec.prompt.trim() : ''
+  const defaultSyntax = syntaxForFields('触发词', fields)
+  if (registered.startsWith(defaultSyntax)) {
+    return syntax + registered.slice(defaultSyntax.length)
+  }
+  return [syntax, registered].filter(Boolean).join(' ')
 }
 export const templatePrompt = promptForTemplate
 export const promptForItem = promptForTemplate
 
 export function categoryForItem(item) {
   if (!item || typeof item !== 'object') return null
-  if (valid(item.category, INTERACTIVE_CATEGORIES)) return item.category
   const candidates = [item.themeId, item.theme, item.id, item.widgetId]
     .filter(value => typeof value === 'string')
     .flatMap(value => [value, value.slice(value.lastIndexOf('/') + 1)])
@@ -302,7 +322,9 @@ export function describeItem(item) {
     actions: actionsForTemplate(item.template),
     fields,
     fieldSpecs: fields,
-    stateVersion: getTemplateSpec(item.template)?.stateVersion || 1,
+    stateVersion: Number.isSafeInteger(item.widgetVersion) && item.widgetVersion > 0
+      ? item.widgetVersion
+      : getTemplateSpec(item.template)?.stateVersion || 1,
     sample,
     example: sample,
     prompt: promptForTemplate(item),

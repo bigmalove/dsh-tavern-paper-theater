@@ -9,6 +9,7 @@ import { LAYOUT_STYLES, isLayoutOrnament } from './layout.js'
 import { describeItem } from './interactive-registry.js'
 import {
   templates,
+  getTemplateSpec,
   effects,
   ART_LIST_TEMPLATES,
   FIXED_IMAGE_TEMPLATES,
@@ -100,7 +101,7 @@ export function readingGroup(data, id, name, files, url, desc = '') {
   const items = data.items.map(x => {
     validateShortId(x.id)
     const t = x.template
-    check(!ids.has(x.id) && Object.hasOwn(templates, t) && x.name?.trim(), '重复 ID 或无效模板：' + x.id)
+    check(!ids.has(x.id) && (Object.hasOwn(templates, t) || getTemplateSpec(t)) && x.name?.trim(), '重复 ID 或无效模板：' + x.id)
     ids.add(x.id)
     const item = { id: x.id, group: id, key: id + '/' + x.id, template: t, name: x.name }
     const applySemantics = value => {
