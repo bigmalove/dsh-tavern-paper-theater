@@ -51,7 +51,16 @@ test('快速预览标题栏只提供关闭按钮，魔杖盒和书页随窗口�
   await page.addScriptTag({ content: outputFiles[0].text })
   await page.addScriptTag({ path: local.resolve('../client.js') })
   await page.evaluate(data => window.openPanel(data), catalog)
+  await page.getByRole('button', { name: '打开雾港手记' }).waitFor()
+  assert.equal(await page.getByRole('button', { name: '打开基础组件' }).count(), 0)
+  for (const [group, names] of [['雾港手记', ['老照片', '怀表', '潮汐分隔']], ['现代都市', ['手写便签', '手机聊天', '体征监护仪']]]) {
+    await page.getByRole('button', { name: '打开' + group }).click()
+    for (const name of names) await page.getByRole('checkbox', { name: '选择' + name, exact: true }).waitFor()
+    assert.equal(await page.getByRole('checkbox', { name: '选择塔罗牌' }).count(), 0)
+    await page.getByRole('button', { name: '返回', exact: true }).click()
+  }
   await page.getByRole('button', { name: '打开哈利波特' }).click()
+  await page.getByRole('checkbox', { name: '选择塔罗牌' }).waitFor()
   const preview = page.locator('[aria-label="预览魔杖盒"][title="快速预览"]')
   await preview.click()
   const dialog = page.getByRole('dialog', { name: '魔杖盒' })

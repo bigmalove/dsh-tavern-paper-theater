@@ -5,7 +5,8 @@ import { lstat, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { validateShortId } from '../src/shared/id.js'
-import scenes from '../src/shared/magic-scenes.js'
+import { BASIC_PACKS } from '../src/shared/builtin-packs.js'
+import { builtinGroups } from '../src/server/builtin-groups.js'
 import { tarotDeck } from '../src/shared/tarot.js'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
@@ -46,10 +47,10 @@ export async function widgetPacks(project = root) {
     const pack = { id, name: data.name || id, desc: data.desc || '', items }
     if (id === 'harry-potter') {
       pack.name = '哈利波特'
-      pack.desc = items.length + ' 件互动道具、九幅插画、六枚页间印记和一套霍格沃茨藏书版排版风格。'
+      pack.desc = '占卜水晶球、韦特塔罗全套 78 张牌、魔法道具、插画与霍格沃茨藏书版排版。'
     } else if (id === 'modern-urban') {
       pack.name = '现代都市'
-      pack.desc = items.length + ' 件现代都市互动道具，覆盖手机、票夹、礼盒、行李、办公与日常生活场景。'
+      pack.desc = '手写便签、热敏小票、手机聊天、体征监护仪、票夹、礼盒和办公用品。'
     }
     packs.push(pack)
   }
@@ -57,12 +58,16 @@ export async function widgetPacks(project = root) {
 }
 
 export async function mediaCatalog(packs) {
+  return (await collectMedia(packs)).files
+}
+
+async function collectMedia(packs) {
   packs ??= await widgetPacks()
+  const { groups, artMap } = builtinGroups(packs)
   const files = {}
-  const harbor = new Set((await json(path.join(root, 'src/shared/reading.json'))).images.map(img => img.path))
-  const required = [...harbor, ...scenes.images.map(img => img.path), 'tarot-sources.txt',
-    ...tarotDeck.map(card => 'art-' + card.key + '.webp'),
-    ...['dial', 'diary', 'map', 'scroll', 'seal', 'star', 'watch'].map(name => 'art-' + name + '.webp')]
+  const tarot = new Set(['tarot-sources.txt', 'art-star.webp', ...tarotDeck.map(card => 'art-' + card.key + '.webp')])
+  const required = [...Array.from(artMap.values(), img => img.src), ...tarot,
+    ...['dial', 'diary', 'map', 'scroll', 'seal', 'watch'].map(name => 'art-' + name + '.webp')]
   for (const { id, items } of packs) {
     for (const item of items) required.push(id + '/' + item.id + '.txt')
   }
@@ -86,12 +91,12 @@ export async function mediaCatalog(packs) {
     if (!(await info(file))?.isFile()) throw new Error('缺少内置素材或并非普通文件 ' + rel)
     const data = await readFile(file)
     if (!data.length) throw new Error('空素材 ' + rel)
-    const pack = rel.includes('/') ? rel.split('/')[0] : harbor.has(rel) ? 'harbor' : 'paper'
+    const pack = rel.includes('/') ? rel.split('/')[0] : tarot.has(rel) ? BASIC_PACKS['paper/tarot'] : 'harbor'
     const sha256 = sha(data)
     const name = path.basename(rel).replace('.', '-' + sha256.slice(0, 16) + '.')
     files[rel] = { file: 'packs/' + pack + '/' + name, bytes: data.length, sha256 }
   }
-  return files
+  return { files, groups }
 }
 
 function verify(bytes, meta) {
@@ -123,6 +128,26 @@ export async function printCatalog(dir = prints) {
   return { manifest, layers }
 }
 
+// 依照组件模板把底图列入对应包，图层沿用共用的 prints/ 目录和原链接。
+export function packManifests(groups, files, manifest) {
+  const packs = new Map(groups.map(group => [group.id, {
+    version: 1, pack: group.id, name: group.name,
+    components: group.items.map(({ key, name, template }) => ({ key, name, template })),
+    styles: group.styles || [], entries: {}, prints: {}
+  }]))
+  for (const [rel, meta] of Object.entries(files)) {
+    const pack = meta.file.split('/')[1]
+    if (!packs.has(pack)) throw new Error('素材未归入内置组件包 ' + rel)
+    packs.get(pack).entries[rel] = meta
+  }
+  for (const [id, entry] of Object.entries(manifest.entries)) {
+    const owners = groups.filter(group => group.items.some(item => item.template === entry.template))
+    if (!owners.length) throw new Error('预制图未归入内置组件包 ' + id)
+    for (const group of owners) packs.get(group.id).prints[id] = entry
+  }
+  return packs
+}
+
 // 先校验所有输入，再更新清单。保留旧版插件引用的文件及分支上其他项目的目录。
 export async function syncMedia(checkout, printDir = prints) {
   const git = (...args) => execFileSync('git', args, { cwd: checkout, encoding: 'utf8' }).trim()
@@ -130,18 +155,13 @@ export async function syncMedia(checkout, printDir = prints) {
     throw new Error('目标必须是独立的 media-assets 分支工作区根目录')
   }
   if (git('status', '--porcelain')) throw new Error('目标工作区有未提交的修改')
-  const files = await mediaCatalog()
+  const { files, groups } = await collectMedia()
   const { manifest, layers } = await printCatalog(printDir)
+  const packs = packManifests(groups, files, manifest)
   const out = path.join(checkout, 'paper-theater')
   const writes = new Map()
-  const packs = new Map()
   const dirs = new Set([out, path.join(out, 'prints'), path.join(out, 'packs')])
-  for (const [rel, meta] of Object.entries(files)) {
-    const pack = meta.file.split('/')[1]
-    dirs.add(path.join(out, 'packs', pack))
-    if (!packs.has(pack)) packs.set(pack, {})
-    packs.get(pack)[rel] = meta
-  }
+  for (const pack of packs.keys()) dirs.add(path.join(out, 'packs', pack))
   for (const dir of dirs) {
     const stat = await info(dir)
     if (stat && !stat.isDirectory()) throw new Error('非法素材目录 ' + dir)
@@ -167,8 +187,8 @@ export async function syncMedia(checkout, printDir = prints) {
     const source = await info(original) ? original : path.join(generated, layer.file)
     await plan('prints/' + layer.file, source, layer)
   }
-  for (const [pack, entries] of packs) {
-    await plan('packs/' + pack + '/manifest.json', serialize({ version: 1, pack, entries }))
+  for (const [pack, index] of packs) {
+    await plan('packs/' + pack + '/manifest.json', serialize(index))
   }
   // 主程序保留的 manifest.json 可能还包含独立插件未使用的旧图层。
   await plan('prints/plugin-manifest.json', serialize(manifest))

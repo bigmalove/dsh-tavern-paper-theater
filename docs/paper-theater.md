@@ -253,7 +253,7 @@ bundles/harbor-reading/
 1. **分档尺寸与有损 WebP 压缩**：告别原版 2x/3x 巨幅离屏印版，由 [build-paper-prints.mjs](../scripts/build-paper-prints.mjs) 按实际屏宽需求降档（1.0x～1.5x）并使用有损 WebP（q=0.62～0.78）离线导出无字图层。14 款内置道具 × 全套皮肤共 **88 个去重 WebP，总计约 5.61 MiB**；单卡首屏仅请求当前状态必需的 1～3 张图（如火漆信闭合仅 **75.2 KiB**、档案袋闭合 **92.9 KiB**、怀表闭合 **79.7～109.3 KiB**、卷轴 **11.2 KiB**）。
 2. **动态文字与自定义纹理全部客户端叠加**：所有剧情文字与可换抬头/印章/封条/坐标红圈均不烤入固定底图，在客户端实时叠画；用户为道具选择的「表面纹理 / 底图」（`block.image`）统一由原版精绘引擎融合（雾港 6 件在原版画布 `multiply` 叠纹，8 款通用道具经同源校验后原生走 `props.textures` 槽位），**不再存在任何旧版简陋换皮降级路径**（旧版 `props/{letter,ticket,telegram,map,diary,polaroid}.js` 已彻底移除）。
 3. **分阶段按需加载与零常驻大缓存**：闭合或未翻开的道具仅加载封面/外层图层（如火漆信仅加载 `closed`、海图仅加载 `cover`、塔罗仅加载 `back`、档案袋仅加载外壳、怀表仅加载 `outer`/`face` 且开盖后才按需生成内盖铭文）；解码后的 `ImageBitmap` 仅由 `editions` 引用计数跨卡共享，**不在 JS 侧维护常驻位图大缓存**，卡片离屏回收或卸载后立即 `close()` 归零内存（依赖浏览器 HTTP `immutable` 缓存与本地磁盘缓存）。
-4. **独立托管和按需下载**　[插件工作流](../README.md#发布内置素材) 将雾港、基础、哈利波特和现代都市的插画、道具图版及组件文件分包发布到主仓库 `media-assets` 分支的 `paper-theater/packs/`。插件使用构建时记录的摘要校验首次读取的文件，并缓存到 `.media-cache/`。88 张预制无字底图继续使用 `paper-theater/prints/` 和独立的[预制图清单](../src/shared/prints/manifest.json)。
+4. **独立托管和按需下载**　[插件工作流](../README.md#发布内置素材) 按雾港手记、哈利波特和现代都市分包发布插画、道具图版及组件文件到主仓库 `media-assets` 分支的 `paper-theater/packs/`。[组件归属表](../src/shared/builtin-packs.js) 将原基础组件分配到三个主题包，保留原存储键。塔罗牌面归入哈利波特包。插件使用构建时记录的摘要校验首次读取的文件，并缓存到 `.media-cache/`。88 张预制无字底图继续使用 `paper-theater/prints/` 和独立的[预制图清单](../src/shared/prints/manifest.json)。
    - 用户可在「纸上剧场」主页看到素材包状态与**一键下载按钮**，服务端从 `media-assets`（jsDelivr / GitHub Raw 双源回退）下载并逐文件校验字节数与 SHA-256 后落盘至本地缓存目录（支持断点续传与清理缓存）。
    - 预制底图未下载或暂时不可用时，组件在主线程按降档尺寸绘制。
 

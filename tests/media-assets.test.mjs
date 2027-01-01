@@ -5,7 +5,8 @@ import { createHash } from 'node:crypto'
 import { mkdtemp, mkdir, readFile, readdir, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { mediaCatalog, syncMedia, widgetPacks } from '../scripts/media-assets.mjs'
+import { mediaCatalog, packManifests, printCatalog, syncMedia, widgetPacks } from '../scripts/media-assets.mjs'
+import { builtinGroups } from '../src/server/builtin-groups.js'
 import { createAssetReader } from '../src/server/hosted-assets.js'
 import { MEDIA_SOURCES } from '../src/shared/prints-pack.js'
 
@@ -41,6 +42,14 @@ test('新包名和组件由同名目录和清单确定，忽略未登记的目�
   await assert.rejects(widgetPacks(dir), /Invalid short ID/)
 })
 
+test('新增小组件不能和同一主题包的基础组件或排版组件共用 ID', async () => {
+  for (const [id, itemId] of [['modern-urban', 'phone'], ['harry-potter', 'tarot'], ['harry-potter', 'winged-book']]) {
+    const packs = await widgetPacks()
+    packs.find(pack => pack.id === id).items.push({ id: itemId, name: '测试', fieldNames: ['正文'] })
+    await assert.rejects(mediaCatalog(packs), { message: '主题包内组件 ID 重复：' + id + '/' + itemId })
+  }
+})
+
 test('按构建清单读取，损坏内容回退到第二源，合并并发请求且离线可用', async t => {
   const cacheDir = await temp(t)
   const name = 'modern-urban/prop.txt'
@@ -72,6 +81,25 @@ test('按构建清单读取，损坏内容回退到第二源，合并并发请�
   assert.deepEqual(await readdir(cacheDir), [sha256])
 })
 
+test('各包通过模板引用共用底图，完整覆盖预制图清单，未归属的图层中止发布', async () => {
+  const { groups } = builtinGroups(await widgetPacks())
+  const { manifest, layers } = await printCatalog()
+  const packs = packManifests(groups, {}, manifest)
+  const files = new Set()
+  for (const [id, entry] of Object.entries(manifest.entries)) {
+    const owners = [...packs.values()].filter(pack => Object.hasOwn(pack.prints, id))
+    assert.equal(owners.length, 1, id)
+    const pack = owners[0]
+    const expected = entry.template === 'tarot' ? 'harry-potter'
+      : ['phone', 'vitals', 'receipt'].includes(entry.template) ? 'modern-urban' : 'harbor'
+    assert.equal(pack.pack, expected, id)
+    assert.deepEqual(pack.prints[id], entry)
+    for (const layer of Object.values(entry.layers)) files.add(layer.file)
+  }
+  assert.deepEqual(files, new Set(layers.keys()))
+  assert.throws(() => packManifests(groups, {}, { entries: { unknown: { template: 'unknown' } } }), /预制图未归入/)
+})
+
 test('分包同步保留旧文件，拒绝错误分支和损坏底图，重复发布无变化', async t => {
   const dir = await temp(t)
   const target = join(dir, 'target')
@@ -84,7 +112,7 @@ test('分包同步保留旧文件，拒绝错误分支和损坏底图，重复�
   }
   await mkdir(prints)
   await mkdir(join(out, 'prints'), { recursive: true })
-  await writeFile(join(prints, 'manifest.json'), JSON.stringify({ entries: { letter: { layers: { cover: meta } } } }))
+  await writeFile(join(prints, 'manifest.json'), JSON.stringify({ entries: { letter: { template: 'letter', layers: { cover: meta } } } }))
   await writeFile(join(prints, file), bytes)
   await writeFile(join(out, 'prints/manifest.json'), 'old manifest')
   await writeFile(join(out, 'prints/older.webp'), 'old content')
@@ -95,12 +123,26 @@ test('分包同步保留旧文件，拒绝错误分支和损坏底图，重复�
   await assert.rejects(syncMedia(target, prints), /media-assets/)
   git('branch', '-m', 'media-assets')
   const result = await syncMedia(target, prints)
-  const expected = ['harbor', 'paper', ...(await widgetPacks()).map(pack => pack.id)]
-  assert.deepEqual(result.packs.sort(), expected.sort())
+  const { groups } = builtinGroups(await widgetPacks())
+  assert.deepEqual(result.packs, groups.map(group => group.id))
   const catalog = await mediaCatalog()
-  for (const pack of result.packs) {
+  const faces = Object.keys(catalog).filter(key => key.startsWith('art-tarot-'))
+  assert.equal(faces.length, 78)
+  for (const key of [...faces, 'tarot-sources.txt', 'art-star.webp']) {
+    assert.ok(catalog[key].file.startsWith('packs/harry-potter/'), key)
+  }
+  for (const name of ['dial', 'diary', 'map', 'scroll', 'seal', 'watch']) {
+    assert.ok(catalog['art-' + name + '.webp'].file.startsWith('packs/harbor/'), name)
+  }
+  assert.equal((await readdir(join(out, 'packs'))).includes('paper'), false)
+  for (const group of groups) {
+    const pack = group.id
     const index = JSON.parse(await readFile(join(out, 'packs', pack, 'manifest.json')))
     assert.equal(index.pack, pack)
+    assert.equal(index.name, group.name)
+    assert.deepEqual(index.components, group.items.map(({ key, name, template }) => ({ key, name, template })))
+    assert.deepEqual(index.styles, group.styles || [])
+    assert.deepEqual(Object.keys(index.prints), pack === 'harbor' ? ['letter'] : [])
     for (const [key, item] of Object.entries(index.entries)) {
       assert.deepEqual(catalog[key], item)
       assert.ok(item.file.startsWith('packs/' + pack + '/'))
@@ -115,6 +157,22 @@ test('分包同步保留旧文件，拒绝错误分支和损坏底图，重复�
   assert.equal(await readFile(join(out, 'prints/older.webp'), 'utf8'), 'old content')
   assert.equal(await readFile(join(target, 'unrelated'), 'utf8'), 'other project')
   await assert.rejects(syncMedia(target, prints), /未提交/)
+  commit()
+  // 模拟从四个包升级。旧路径和清单仍供旧插件使用，新清单也要列出没有独立文件的组件。
+  const legacy = join(out, 'packs/paper')
+  await mkdir(legacy)
+  await writeFile(join(legacy, 'manifest.json'), 'old paper manifest')
+  await writeFile(join(legacy, 'tarot.webp'), 'old tarot')
+  const urbanFile = join(out, 'packs/modern-urban/manifest.json')
+  const urban = JSON.parse(await readFile(urbanFile))
+  await writeFile(urbanFile, JSON.stringify({ version: 1, pack: urban.pack, entries: urban.entries }))
+  commit()
+  assert.equal((await syncMedia(target, prints)).changed, 1)
+  assert.equal(git('diff', '--name-only'), 'paper-theater/packs/modern-urban/manifest.json')
+  assert.deepEqual(JSON.parse(await readFile(urbanFile)), urban)
+  assert.ok(urban.components.some(item => item.key === 'paper/phone'))
+  assert.equal(await readFile(join(legacy, 'tarot.webp'), 'utf8'), 'old tarot')
+  assert.equal(await readFile(join(legacy, 'manifest.json'), 'utf8'), 'old paper manifest')
   commit()
   assert.equal((await syncMedia(target, prints)).changed, 0)
   assert.equal(git('status', '--porcelain'), '')

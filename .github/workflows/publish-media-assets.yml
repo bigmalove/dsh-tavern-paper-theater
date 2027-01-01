@@ -6,6 +6,7 @@ on:
     paths:
       - 'assets/**'
       - 'src/shared/**'
+      - 'src/server/builtin-groups.js'
       - 'src/client/paper/props/**'
       - 'scripts/media-assets.mjs'
       - 'scripts/build-paper-prints.mjs'

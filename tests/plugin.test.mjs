@@ -1,15 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { compileReading, marker, splitReading } from '../src/shared/contract.js'
+import { unpackPaperTheaterArchive } from '../src/shared/pack.js'
 import { openZip } from '../src/shared/zip.js'
 import { buildWidgetTexturePrompt, buildWidgetDesignPrompt, inspectWidgetHtml } from '../src/shared/widget-prompt.js'
 import { buildAll, installLocal, packZip } from '../build.mjs'
 import { mediaCatalog, widgetPacks } from '../scripts/media-assets.mjs'
 import { callHost } from '../src/client/transport.js'
+import { applyPreset, createPreset } from '../src/client/paper/player-presets.js'
 import { createTransport } from '../src/server/transport.js'
 
 function host() {
@@ -104,6 +107,18 @@ test('构建、打 ZIP 并从独立安装目录运行纸上剧场：保存、重
   const { card, selected, revision, off, groups } = await rpc('read')
   const magic = groups.find(g => g.id === 'harry-potter')
   const urban = groups.find(g => g.id === 'modern-urban')
+  assert.ok(!groups.some(group => group.id === 'paper'))
+  const migrated = groups.flatMap(group => group.items.filter(item => item.key.startsWith('paper/')).map(item => {
+    assert.equal(item.group, group.id)
+    return [item.id, group.id]
+  }))
+  assert.equal(migrated.length, 12)
+  assert.deepEqual(Object.fromEntries(migrated), {
+    polaroid: 'harbor', 'chapter-rule': 'harbor', quotation: 'harbor', archive: 'harbor',
+    newspaper: 'harbor', scroll: 'harbor', watch: 'harbor', tarot: 'harry-potter',
+    'sticky-note': 'modern-urban', receipt: 'modern-urban', phone: 'modern-urban', vitals: 'modern-urban'
+  })
+  assert.equal(magic.items[magic.items.findIndex(item => item.id === 'crystal-ball') + 1].key, 'paper/tarot')
   const packs = await widgetPacks()
   assert.deepEqual(groups.filter(group => group.builtinWidgets).map(group => group.id), packs.map(pack => pack.id))
   for (const pack of packs) {
@@ -119,11 +134,10 @@ test('构建、打 ZIP 并从独立安装目录运行纸上剧场：保存、重
   assert.equal(await getImage('art-tarot-major-00.webp'), 'data:image/webp;base64,' + (await readFile(new URL('../assets/art-tarot-major-00.webp', import.meta.url))).toString('base64'))
   assert.deepEqual(requests, ['art-tarot-major-00.webp'])
   assert.ok(urban)
-  assert.ok(urban.items.length >= 25)
+  assert.ok(urban.items.filter(item => item.template === 'widget').length >= 25)
   assert.equal(urban.name, '现代都市')
   for (const group of groups.filter(g => g.builtinWidgets && g !== magic)) {
-    for (const item of group.items) {
-      assert.equal(item.template, 'widget')
+    for (const item of group.items.filter(item => item.template === 'widget')) {
       const filename = item.widgetId + '.txt'
       assert.ok(catalog[filename])
       const runtime = await rpc('widgetRuntimeHtml', { id: item.widgetId })
@@ -153,6 +167,7 @@ test('构建、打 ZIP 并从独立安装目录运行纸上剧场：保存、重
       continue
     }
     assert.ok(!item.html)
+    if (item.template === 'tarot') continue
     if (item.ornament) {
       assert.ok(['chapter', 'divider', 'aside', 'quote'].includes(item.template))
       continue
@@ -227,6 +242,12 @@ test('构建、打 ZIP 并从独立安装目录运行纸上剧场：保存、重
   const missingPrint = await callHost(tavern, 'paper-theater:print', { sessionId: 'a', name: 'nonexistent.webp' })
   assert.equal(missingPrint.ok, false)
 
+  for (const group of [groups.find(g => g.id === 'harbor'), magic, urban]) {
+    const packed = await callHost(tavern, 'paper-theater:pack-export', { sessionId: 'a', scope: 'group', groupId: group.id })
+    const { reading } = await unpackPaperTheaterArchive({ bytes: Buffer.from(packed.base64, 'base64'), filename: packed.filename })
+    assert.deepEqual(reading.items.map(item => item.id), group.items.filter(item => item.template !== 'widget').map(item => item.id))
+  }
+
   const clientCode = await readFile(join(plugin, 'client.js'), 'utf8')
   assert.doesNotMatch(clientCode, /独立插件调试|纸上剧场（调试）/)
 
@@ -246,6 +267,7 @@ test('构建、打 ZIP 并从独立安装目录运行纸上剧场：保存、重
   const { groupId, view } = await rpc('applyImport', { card, importId: preview.importId })
   assert.deepEqual(preview.styles, magic.styles)
   const imported = view.groups.find(g => g.id === groupId)
+  assert.ok(imported.items.some(item => item.template === 'tarot'))
   assert.deepEqual(imported.styles, magic.styles)
   assert.deepEqual(imported.items.filter(i => marks.some(m => m.id === i.id)).map(i => i.ornament), marks.map(i => i.ornament))
   assert.equal(view.layoutStyle, changes.layoutStyle)
@@ -277,4 +299,50 @@ test('构建、打 ZIP 并从独立安装目录运行纸上剧场：保存、重
   assert.notEqual(second.widgetId, installed.widgetId)
   assert.equal(second.skippedConflicts.length, 1)
   assert.ok(!second.view.selected.includes('studio/' + second.widgetId))
+})
+
+test('基础包拆分后，旧人物卡沿用组件键、编辑和节点，原先暂停的条目不会自动启用', async t => {
+  const { apply } = await import('../lib/index.js')
+  const key = card => 'paper-theater/' + createHash('sha256').update(card).digest('hex') + '.json'
+  const node = { id: 'reply', asset: 'paper/phone', triggerAction: 'select', feedback: 'local', flow: 'free',
+    enabled: true, once: true, options: [{ id: 'yes', label: '回复' }] }
+  const saved = {
+    revision: 6, enabled: true, selected: ['harbor/ferry-ticket', 'paper/watch', 'paper/tarot', 'paper/phone'],
+    off: [], nodes: [node], edits: { 'paper/tarot': { trigger: '问牌' } }
+  }
+  const storage = createMemoryPluginData()
+  await storage.update(() => ({ json: {
+    [key('enabled')]: saved,
+    [key('paused')]: { ...saved, off: ['paper', 'harry-potter'] }
+  } }))
+  const tavern = { ...host(), getGameCardId: ({ gameId }) => gameId,
+    readPluginData: () => storage.read(), updatePluginData: fn => storage.update(fn) }
+  t.after(apply({ tavern }))
+  const rpc = (sessionId, op = 'read', args = {}) => callHost(tavern, 'paper-theater:rpc', { sessionId, op, ...args })
+  const view = await rpc('enabled')
+  assert.deepEqual(view.selected, saved.selected)
+  const reading = compileReading(view)
+  assert.equal(reading.nodes.get('reply').asset, 'paper/phone')
+  const [tarot] = splitReading('【问牌｜随机】', reading)
+  assert.ok(tarot.show)
+  assert.equal(tarot.item.key, 'paper/tarot')
+  const { view: after } = await rpc('enabled', 'save', { ...saved, card: view.card, off: ['harry-potter'] })
+  assert.deepEqual(after.nodes, [node])
+  const active = compileReading(await rpc('enabled')).active
+  assert.ok(active.has('paper/phone') && active.has('paper/watch') && !active.has('paper/tarot'))
+  const paused = await rpc('paused')
+  assert.deepEqual(paused.off, ['harry-potter'])
+  assert.deepEqual(paused.selected, ['harbor/ferry-ticket'])
+  assert.deepEqual((await storage.read()).json[key('paused')].off, ['paper', 'harry-potter'])
+  const stale = await rpc('paused', 'save', { ...saved, card: paused.card, off: ['paper', 'harry-potter'] })
+  assert.deepEqual(stale.view.selected, paused.selected)
+  assert.deepEqual((await storage.read()).json[key('paused')].off, ['harry-potter'])
+  const { next, missing } = applyPreset(stale.view, { keys: ['paper/watch', 'paper/tarot', 'paper/phone'] })
+  assert.deepEqual(missing, [])
+  assert.deepEqual(createPreset(next, '现代与雾港').keys, ['paper/watch', 'paper/phone'])
+  const resumed = await rpc('paused', 'save', { ...next, off: ['modern-urban'] })
+  const reloaded = compileReading(await rpc('paused'))
+  assert.deepEqual(resumed.view.nodes, [node])
+  assert.ok(reloaded.active.has('paper/watch') && reloaded.active.has('paper/tarot'))
+  assert.ok(!reloaded.active.has('paper/phone') && !reloaded.nodes.has('reply'))
 })

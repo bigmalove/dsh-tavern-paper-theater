@@ -1,4 +1,5 @@
 import { validateShortId } from './id.js'
+import { matchesItemKey } from './builtin-packs.js'
 import { fieldsForTemplate, syntaxForFields, LEGACY_TEMPLATE_LABELS } from './interactive-registry.js'
 
 export const FREQUENCIES = { rare: '少用', natural: '自然', often: '常用' }
@@ -38,7 +39,7 @@ export function validateInteractionNodes(input, items, previous = []) {
     const id = uniqueId(raw?.id, ids, '节点')
     const { asset, triggerAction, feedback, flow, once } = raw
     const item = assets.get(asset)
-    if (!item || item.key !== item.group + '/' + item.id || LEGACY_TEMPLATE_LABELS[item.template]?.[0] !== '互动卡片' ||
+    if (!item || !matchesItemKey(item) || LEGACY_TEMPLATE_LABELS[item.template]?.[0] !== '互动卡片' ||
         (triggerAction === 'consume' && item.template !== 'ticket')) {
       // 素材包更新或全局工坊删除后，允许原样保留失效绑定，避免阻塞关闭回传等其他设置。
       // 只能沿用本卡已存的内容并暂停，不能借此新建、修改或重新启用缺失素材。

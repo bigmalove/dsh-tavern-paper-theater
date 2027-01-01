@@ -179,16 +179,9 @@ function buildPreviewCatalog(catalog, priorityKeys = []) {
 // 按当前目录生成试读标记，保留角色卡改过的触发词、材质和样例。
 function previewScenes(catalog) {
   const items = allItemsOf(catalog)
-  const examples = [
-    ['雾港六件', ['harbor/wax-letter', 'harbor/ferry-ticket', 'harbor/secret-telegram',
-      'harbor/antique-map', 'paper/polaroid', 'harbor/private-diary']],
-    ['通用道具', ['paper/archive', 'paper/newspaper', 'paper/scroll', 'paper/watch', 'paper/tarot']],
-    ...(catalog?.groups || []).filter(group => group.builtinWidgets).map(group =>
-      [group.name, group.items.filter(item => !item.ornament).map(item => item.key)]),
-    ['现代道具', ['paper/receipt', 'paper/phone', 'paper/vitals']]
-  ].map(([shortTitle, keys]) => {
-    const cards = keys.map(key => items.find(i => i.key === key)).filter(i => i?.sample)
-    return { id: 'demo-' + keys[0], shortTitle, keys, text: cards.map(previewMarker).join('\n\n') }
+  const examples = (catalog?.groups || []).filter(group => group.id === 'harbor' || group.builtinWidgets).map(group => {
+    const cards = group.items.filter(item => item.sample && !(group.id === 'harry-potter' && item.ornament))
+    return { id: 'demo-' + group.id, shortTitle: group.name, keys: cards.map(item => item.key), text: cards.map(previewMarker).join('\n\n') }
   })
   const marks = items.filter(i => i.group === 'harry-potter' && isLayoutOrnament(i.template, i.ornament))
   if (marks.length) examples.push(magicLayoutScene(marks))
@@ -1535,7 +1528,7 @@ export function createPaperWeb(deps) {
               className: 'pt-mgr-btn pt-mgr-btn-pill',
               disabled: exportBusy,
               onClick: () => exportPackFile({ scope: 'group', groupId: group.id })
-            }, exportBusy ? '导出中…' : group.id === 'harry-potter' ? '导出插画与排版 (.dshpt)' : '导出此组件包 (.dshpt)')
+            }, exportBusy ? '导出中…' : group.builtinWidgets ? '导出标准组件（不含小组件）(.dshpt)' : '导出此组件包 (.dshpt)')
           )
         )
       )

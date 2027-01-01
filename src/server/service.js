@@ -37,12 +37,10 @@ import {
 import { createPaperWidgetStore } from '../shared/widget-store.js'
 import { auditWidgetHtml, inspectWidgetHtml, MAX_WIDGET_HTML_BYTES, buildWidgetTexturePrompt, WIDGET_EMBLEM_PRESETS } from '../shared/widget-prompt.js'
 import { createPrintsPackManager } from '../shared/prints-pack.js'
-import harborManifest from '../shared/reading.json'
-import magicScenes from '../shared/magic-scenes.js'
-import { magicLayout } from '../shared/magic-layout.js'
+import { builtinGroups } from './builtin-groups.js'
 import { isLayoutOrnament } from '../shared/layout.js'
 import { annotateItem } from '../shared/interactive-registry.js'
-import basicManifest from '../shared/basic.json'
+import { BASIC_PACKS } from '../shared/builtin-packs.js'
 import printsManifest from '../shared/prints/manifest.json'
 
 const hash = text => createHash('sha256').update(text).digest('hex')
@@ -53,24 +51,6 @@ const MAX_PENDING_IMPORTS = 8
 const PENDING_IMPORT_TTL_MS = 15 * 60 * 1000
 const MEDIA_KEY_EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' }
 const BUILTIN_ASSET_PREFIX = '/api/dsh-tavern/plugin-assets/dsh-tavern-paper-theater/'
-
-const widgetGroups = __DSH_WIDGET_PACKS__.map(({ id, name, desc, items }) => ({
-  id, name, desc, builtinWidgets: true,
-  items: items.map(item => annotateItem({
-    ...item,
-    group: id,
-    key: id + '/' + item.id,
-    template: 'widget',
-    widgetId: id + '/' + item.id,
-    widgetVersion: item.version || 1,
-    trigger: item.trigger || item.name,
-    minFields: item.minFields ?? item.fieldNames.length,
-    skin: item.defaultSkin || item.skinPresets?.[0]?.key || '',
-    emblem: item.defaultEmblem || (id === 'harry-potter' ? 'crest' : 'none')
-  }))
-}))
-const magicGroup = widgetGroups.find(group => group.id === 'harry-potter')
-const builtinWidgets = new Map(widgetGroups.flatMap(group => group.items.map(item => [item.widgetId, item])))
 
 const DEFAULT_SELECTED = [
   'harbor/coast-etch',
@@ -84,8 +64,13 @@ const DEFAULT_SELECTED = [
   'paper/chapter-rule'
 ]
 
-const HARBOR_DESC = '海岸版画、火漆信封、明信片、船票、密电、航海图、手记与旁注。'
-const BASIC_DESC = '便签、照片、档案袋、报纸、卷轴、怀表、塔罗牌、小票、手机聊天、体征监护仪和排版组件。'
+// 也兼容升级前打开的工作台直接保存带有旧包开关的选择。
+function packSelection({ selected, off }) {
+  const keys = Array.isArray(selected) ? selected : DEFAULT_SELECTED
+  const paused = Array.isArray(off) ? off : []
+  if (!paused.includes('paper')) return { selected: keys, off: paused }
+  return { selected: keys.filter(key => !Object.hasOwn(BASIC_PACKS, key)), off: paused.filter(id => id !== 'paper') }
+}
 
 function guessMime(file) {
   const ext = String(file || '').split('.').pop().toLowerCase()
@@ -101,26 +86,6 @@ function parseDataUrl(src) {
   const m = /^data:([^;,]+);base64,([\s\S]+)$/.exec(src)
   if (!m) return null
   return { mime: m[1], bytes: Buffer.from(m[2], 'base64') }
-}
-
-function collectArtMap(manifests, urlFor) {
-  const map = new Map()
-  for (const manifest of manifests) {
-    for (const img of manifest.images || []) {
-      if (!img?.id || map.has(img.id)) continue
-      map.set(img.id, {
-        id: img.id,
-        name: img.name,
-        ...(img.aliases?.length ? { aliases: [...img.aliases] } : {}),
-        alt: img.alt || img.name,
-        width: img.width,
-        height: img.height,
-        ...(Array.isArray(img.focus) && img.focus.length === 2 ? { focus: img.focus } : {}),
-        src: urlFor(img.path)
-      })
-    }
-  }
-  return map
 }
 
 function collectReferencedDigests(saved) {
@@ -151,6 +116,9 @@ export function createStandalonePaperTheater({
 }) {
   const mediaPath = (card, digest) => 'paper-theater/media/' + hash(card) + '/' + digest
   const widgetStore = createPaperWidgetStore({ store })
+  const { groups: builtins, baseItems, artMap } = builtinGroups(__DSH_WIDGET_PACKS__, builtinAssetUrl)
+  const builtinWidgets = new Map(builtins.flatMap(group => group.items.filter(item => item.widgetId).map(item => [item.widgetId, item])))
+  const withCustomGroup = (groups, custom) => [...groups.slice(0, builtins.length), custom, ...groups.slice(builtins.length)]
   const printsPack = createPrintsPackManager({
     store,
     readManifest: () => printsManifest,
@@ -405,15 +373,6 @@ export function createStandalonePaperTheater({
 
   async function catalog(card, saved, cardName = '') {
     const resources = new Map(), issues = []
-    const builtImage = file => builtinAssetUrl(file)
-    const artMap = collectArtMap([harborManifest, basicManifest, magicScenes], builtImage)
-    const harbor = readingGroup(harborManifest, 'harbor', '雾港手记', new Set((harborManifest.images || []).map(i => i.path)), builtImage, HARBOR_DESC)
-    const paper = readingGroup(basicManifest, 'paper', '基础组件', new Set((basicManifest.images || []).map(i => i.path)), builtImage, BASIC_DESC)
-    const illustrations = readingGroup(magicScenes, magicGroup.id, magicGroup.name,
-      new Set(magicScenes.images.map(image => image.path)), builtImage)
-    const layout = readingGroup(magicLayout, magicGroup.id, magicGroup.name, new Set(), builtImage)
-    const magic = { ...magicGroup, styles: layout.styles, items: [...magicGroup.items, ...illustrations.items, ...layout.items] }
-    const baseItems = [...harbor.items, ...paper.items, ...illustrations.items]
 
     // 预加载本卡上传的媒体字节为 data URL，供同步函数 applyItemEdits/customGroup 直接引用。
     const customMediaUrls = new Map()
@@ -530,11 +489,10 @@ export function createStandalonePaperTheater({
 
     const custom = saved?.custom || []
     const edits = saved?.edits || {}
-    const builtins = [harbor, paper, ...widgetGroups.map(group => group === magicGroup ? magic : group)]
     const rawEditable = [...builtins, ...(studioItems.length ? [studioGroup] : []), ...externalGroups]
     const editedGroups = applyItemEdits(rawEditable, edits, artMap, resolveCustom)
     const customGrp = customGroup(baseItems, artMap, custom, resolveCustom)
-    const groups = [...editedGroups.slice(0, builtins.length), customGrp, ...editedGroups.slice(builtins.length)]
+    const groups = withCustomGroup(editedGroups, customGrp)
 
     const choice = saved || { enabled: false, selected: DEFAULT_SELECTED, off: [], overrides: {}, revision: 0 }
     const view = {
@@ -551,11 +509,11 @@ export function createStandalonePaperTheater({
       nodes: choice.nodes || [],
       preferences: playerPreferences(choice.preferences),
       layoutStyle: groups.some(g => g.styles?.some(id => g.id + '/' + id === choice.layoutStyle)) ? choice.layoutStyle : '',
-      selected: Array.isArray(choice.selected) ? choice.selected : DEFAULT_SELECTED,
-      off: Array.isArray(choice.off) ? choice.off : [],
+      // 原先暂停整个基础包的卡片，迁移后仍需手动勾选这些组件，不影响目标包其他条目。
+      ...packSelection(choice),
       overrides: choice.overrides || {}
     }
-    return { view, resources, rawEditable, baseItems, artMap }
+    return { view, resources, rawEditable }
   }
 
   async function resolveCardContext(sessionId) {
@@ -968,7 +926,7 @@ export function createStandalonePaperTheater({
       return await printsPack.clear()
     }
 
-    const { view, rawEditable, baseItems, artMap } = await read(sessionId)
+    const { view, rawEditable } = await read(sessionId)
     if (op === 'read') return view
     if (op === 'cancelImport') {
       sweepPendingImports()
@@ -1134,9 +1092,10 @@ export function createStandalonePaperTheater({
     check(JSON.stringify({ custom, edits }).length <= 1024 * 1024, '本卡清单过大')
     const editedGroups = applyItemEdits(rawEditable, edits, artMap, () => null)
     const customGrp = customGroup(baseItems, artMap, custom, () => null)
-    const groups = [...editedGroups.slice(0, 3), customGrp, ...editedGroups.slice(3)]
+    const groups = withCustomGroup(editedGroups, customGrp)
     const items = groups.flatMap(g => g.items)
-    const selected = new Set(args.selected), off = new Set(args.off)
+    const selection = packSelection(args)
+    const selected = new Set(selection.selected), off = new Set(selection.off)
     const overrides = {}
     for (const item of items) {
       const effect = args.overrides?.[item.key]
