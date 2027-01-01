@@ -1,12 +1,12 @@
 // 纸上剧场内置预制无字 WebP 素材包按需下载与本地校验缓存管理器。
-// 素材托管在主仓库 media-assets 分支（与命运之骰资产同分支），不打入 runtime.zip。
+// 素材托管在本仓库 media-assets 分支的 paper-theater/ 目录，不打入 runtime.zip。
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 
-export const PRINTS_SOURCE_LABEL = 'flizzywine/dsh-tavern@media-assets/paper-theater/prints'
+export const PRINTS_SOURCE_LABEL = 'bigmalove/dsh-tavern-paper-theater@media-assets/paper-theater/prints'
 export const MEDIA_SOURCES = Object.freeze([
-  'https://cdn.jsdelivr.net/gh/flizzywine/dsh-tavern@media-assets/paper-theater',
-  'https://raw.githubusercontent.com/flizzywine/dsh-tavern/media-assets/paper-theater'
+  'https://cdn.jsdelivr.net/gh/bigmalove/dsh-tavern-paper-theater@media-assets/paper-theater',
+  'https://raw.githubusercontent.com/bigmalove/dsh-tavern-paper-theater/media-assets/paper-theater'
 ])
 
 export const PRINTS_SOURCES = Object.freeze(MEDIA_SOURCES.map(url => url + '/prints'))

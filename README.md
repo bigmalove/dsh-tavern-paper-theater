@@ -67,7 +67,7 @@ node build.mjs --install /path/to/plugins/dsh-tavern-paper-theater
 
 ## 发布内置素材
 
-插件源码仓库保留 `assets/` 中的源文件。[自动发布工作流](.github/workflows/publish-media-assets.yml) 将分发文件逐个写到 [flizzywine/dsh-tavern 的 media-assets 分支](https://github.com/flizzywine/dsh-tavern/tree/media-assets/paper-theater)。ZIP、本机安装和 npm 包均排除这些图片和组件文件。玩家导入、导出的 `.dshpt` 和工坊作品不会上传。
+插件源码仓库保留 `assets/` 中的源文件。[自动发布工作流](.github/workflows/publish-media-assets.yml) 将分发文件逐个写到 [本仓库的 media-assets 分支](https://github.com/bigmalove/dsh-tavern-paper-theater/tree/media-assets/paper-theater)。ZIP、本机安装和 npm 包均排除这些图片和组件文件。玩家导入、导出的 `.dshpt` 和工坊作品不会上传。
 
 | 内容 | 分支上的路径 |
 | --- | --- |
@@ -76,12 +76,11 @@ node build.mjs --install /path/to/plugins/dsh-tavern-paper-theater
 | 现代都市，含手写便签、热敏小票、手机聊天和体征监护仪 | `paper-theater/packs/modern-urban/` |
 | 预制无字底图 | `paper-theater/prints/` |
 
-原基础包的组件沿用 `paper/…` 存储键，以保留人物卡编辑、互动节点、预设和阅读进度。组件跟随新包的开关。旧人物卡若曾暂停整个基础包，原包条目默认取消勾选，可在对应的新包内重新选择。旧版分支文件会保留，供旧插件继续读取。
+原基础包的组件沿用 `paper/…` 存储键，以保留人物卡编辑、互动节点、预设和阅读进度。组件跟随新包的开关。旧人物卡若曾暂停整个基础包，原包条目默认取消勾选，可在对应的新包内重新选择。分支上已发布的文件不会删除，供旧版本继续读取。
 
-1. 在插件仓库的 **Settings → Secrets and variables → Actions** 中配置 `MEDIA_ASSETS_TOKEN`。使用仅对目标仓库有 Contents 读写权限并获准推送 `media-assets` 的令牌。默认的工作流令牌仅用于读取插件仓库。令牌只存放在 GitHub Actions Secret 中。
-2. 修改内置素材后运行 `npm run build`，连同源文件一起提交构建产物。插件仓库 `main` 收到相关变更后自动发布，也可在 Actions 中手动运行 **Publish paper theater media**。首次发布或新增素材时，等工作流成功后再分发新插件。
-3. 每个组件包都有独立的 `manifest.json`。`components` 与工作台共用组件目录，包括没有独立文件的道具和排版组件。`styles` 列出排版风格，`entries` 列出分包素材，`prints` 按模板列出所用底图，图层文件名相对 `paper-theater/prints/`。各包共用底图目录，旧文件和旧链接保留。运行时以插件内的完整哈希为准。
-4. 重复发布相同内容会跳过提交。若其他项目同时更新分支，工作流保留其提交，最多尝试推送三次。若 `paper-theater/` 也有并发更新，工作流会停止，请核对变更后重新运行。
+1. 修改内置素材后运行 `npm run build`，连同源文件一起提交构建产物。插件仓库 `main` 收到相关变更后自动发布，也可在 Actions 中手动运行 **Publish paper theater media**。工作流使用仓库内置的 `GITHUB_TOKEN`（顶层 `permissions: contents: write`）检出并推送本仓库的 `media-assets` 分支，不需要额外配置 Secrets。首次发布或新增素材时，等工作流成功后再分发新插件。
+2. 每个组件包都有独立的 `manifest.json`。`components` 与工作台共用组件目录，包括没有独立文件的道具和排版组件。`styles` 列出排版风格，`entries` 列出分包素材，`prints` 按模板列出所用底图，图层文件名相对 `paper-theater/prints/`。各包共用底图目录，旧文件和旧链接保留。运行时以插件内的完整哈希为准。
+3. 重复发布相同内容会跳过提交。同一分支的发布由工作流并发组串行执行；若 `media-assets` 分支被其他更新占用导致推送失败，请核对分支后重新运行工作流。
 
 ### 新增内置互动组件包
 
@@ -91,7 +90,7 @@ node build.mjs --install /path/to/plugins/dsh-tavern-paper-theater
 
 ### 维护预制底图
 
-只有修改制版逻辑时才需要运行 `npm run media:prints`，然后重新构建。生成的 WebP 写到 `output/prints/`，清单更新到 `src/shared/prints/manifest.json`。工作流复用分支上已匹配的文件，缺图时调用 Chromium 重绘并严格比对哈希。若渲染环境不同导致摘要不一致，可把清单中缺失的原文件放到 `src/shared/prints/` 随修改提交。独立插件使用 `prints/plugin-manifest.json`，保留主程序的 `prints/manifest.json`。
+只有修改制版逻辑时才需要运行 `npm run media:prints`，然后重新构建。生成的 WebP 写到 `output/prints/`，清单更新到 `src/shared/prints/manifest.json`。工作流复用分支上已匹配的文件，缺图时调用 Chromium 重绘并严格比对哈希。若渲染环境不同导致摘要不一致，可把清单中缺失的原文件放到 `src/shared/prints/` 随修改提交。独立插件使用 `prints/plugin-manifest.json`。
 
 本地演练可运行 `npm run media:sync -- /path/to/media-assets`。目标须为已检出 `media-assets` 的干净工作区。此命令只校验和写入文件，提交和推送由工作流完成。
 

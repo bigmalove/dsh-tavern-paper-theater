@@ -305,7 +305,7 @@ try {
 }
 
 Object.assign(manifest, {
-  source: 'flizzywine/dsh-tavern@media-assets/paper-theater/prints',
+  source: 'bigmalove/dsh-tavern-paper-theater@media-assets/paper-theater/prints',
   totalFiles: filesWritten.size,
   totalBytes
 })

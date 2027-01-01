@@ -1,4 +1,4 @@
-// 构建与发布共用一份文件清单。路径相对主仓库 media-assets 分支的 paper-theater/。
+// 构建与发布共用一份文件清单。路径相对本仓库 media-assets 分支的 paper-theater/。
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { lstat, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'

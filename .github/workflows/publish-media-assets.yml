@@ -18,7 +18,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: paper-theater-media-assets
@@ -42,12 +42,10 @@ jobs:
           npm install --no-save --package-lock=false --ignore-scripts
           npm run build:check
           node --test tests/media-assets.test.mjs tests/plugin.test.mjs
-      - name: Check out the main repository's media branch
+      - name: Check out the media-assets branch
         uses: actions/checkout@v6
         with:
-          repository: flizzywine/dsh-tavern
           ref: media-assets
-          token: ${{ secrets.MEDIA_ASSETS_TOKEN }}
           path: media-target
       - name: Rebuild missing prints and verify all packages
         run: |
@@ -65,18 +63,4 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -m '自动更新纸上剧场独立素材包'
-          # 分支还承载其他项目。并发更新只涉及其他目录时，保留其提交并重试。
-          for attempt in 1 2 3; do
-            if git push origin HEAD:refs/heads/media-assets; then exit 0; fi
-            if [[ "$attempt" == 3 ]]; then exit 1; fi
-            base=$(git rev-parse HEAD^)
-            git fetch --no-tags origin refs/heads/media-assets
-            if git merge-base --is-ancestor HEAD FETCH_HEAD; then exit 0; fi
-            if [[ "$(git rev-parse FETCH_HEAD)" == "$base" ]]; then exit 1; fi
-            git merge-base --is-ancestor "$base" FETCH_HEAD
-            if ! git diff --quiet "$base" FETCH_HEAD -- paper-theater; then
-              echo '::error::纸上剧场素材已被其他发布更新，请重新运行工作流以校验最新分支。'
-              exit 1
-            fi
-            git rebase --onto FETCH_HEAD "$base"
-          done
+          git push origin HEAD:refs/heads/media-assets
