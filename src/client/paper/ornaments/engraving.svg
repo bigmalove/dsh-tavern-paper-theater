@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="28" viewBox="0 0 320 28" fill="currentColor" fill-rule="evenodd" stroke="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <g>
+    <path d="M4 14 L16 10 L25 14 L16 18 Z M9 14 L16 12 L21 14 L16 16 Z M27 14 L30 11 L33 14 L30 17 Z M36 14 L93 12.7 L102 14 L93 15.3 Z"/>
+    <path fill="none" stroke="currentColor" stroke-width="1" d="M48 11 L97 11 L103 8 L116 8 L122 14 L116 20 L103 20 L97 17 L48 17 M89 8 L96 8 M89 20 L96 20"/>
+    <path d="M102 14 L111 10 L119 14 L111 18 Z M107 14 L111 12 L115 14 L111 16 Z M118 6 L124 6 L132 14 L124 22 L118 22 L126 14 Z M121 6.9 L128.1 14 L121 21.1 L123.2 21.1 L130.3 14 L123.2 6.9 Z"/>
+    <path fill="none" stroke="currentColor" stroke-width="1.1" d="M129 7 L135 13 L141 13 M129 21 L135 15 L141 15 M135 8 L141 8 L145 12 M135 20 L141 20 L145 16"/>
+    <path d="M142 5 L148 5 L151 8 L146 9 Z M142 23 L148 23 L151 20 L146 19 Z M136 5 L138 3 L140 5 L138 7 Z M136 23 L138 21 L140 23 L138 25 Z"/>
+  </g>
+  <g transform="matrix(-1 0 0 1 320 0)">
+    <path d="M4 14 L16 10 L25 14 L16 18 Z M9 14 L16 12 L21 14 L16 16 Z M27 14 L30 11 L33 14 L30 17 Z M36 14 L93 12.7 L102 14 L93 15.3 Z"/>
+    <path fill="none" stroke="currentColor" stroke-width="1" d="M48 11 L97 11 L103 8 L116 8 L122 14 L116 20 L103 20 L97 17 L48 17 M89 8 L96 8 M89 20 L96 20"/>
+    <path d="M102 14 L111 10 L119 14 L111 18 Z M107 14 L111 12 L115 14 L111 16 Z M118 6 L124 6 L132 14 L124 22 L118 22 L126 14 Z M121 6.9 L128.1 14 L121 21.1 L123.2 21.1 L130.3 14 L123.2 6.9 Z"/>
+    <path fill="none" stroke="currentColor" stroke-width="1.1" d="M129 7 L135 13 L141 13 M129 21 L135 15 L141 15 M135 8 L141 8 L145 12 M135 20 L141 20 L145 16"/>
+    <path d="M142 5 L148 5 L151 8 L146 9 Z M142 23 L148 23 L151 20 L146 19 Z M136 5 L138 3 L140 5 L138 7 Z M136 23 L138 21 L140 23 L138 25 Z"/>
+  </g>
+  <path d="M144 14 L160 3 L176 14 L160 25 Z M147 14 L160 4.8 L173 14 L160 23.2 Z M150 14 L160 7 L170 14 L160 21 Z M154 14 L160 11 L166 14 L160 17 Z M158 14 L160 12 L162 14 L160 16 Z"/>
+</svg>

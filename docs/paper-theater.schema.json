@@ -7,6 +7,7 @@
   "required": ["format", "items"],
   "properties": {
     "format": { "const": "dsh.paper-theater/1" },
+    "styles": { "type": "array", "uniqueItems": true, "items": { "const": "hogwarts-library" } },
     "images": { "type": "array", "items": { "$ref": "#/$defs/image" } },
     "items": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/item" } }
   },
@@ -87,31 +88,59 @@
         },
         "allOf": [
           {
-            "if": { "properties": { "template": { "enum": ["scene", "divider"] } } },
-            "then": { "properties": { "sample": { "minItems": 1, "maxItems": 1 } } },
-            "else": {
-              "if": { "properties": { "template": { "enum": ["aside", "note", "quote", "map"] } } },
-              "then": { "properties": { "sample": { "minItems": 2, "maxItems": 2 } } },
-              "else": {
-                "if": { "properties": { "template": { "const": "ticket" } } },
-                "then": { "properties": { "sample": { "minItems": 3, "maxItems": 4 } } },
-                "else": {
-                  "if": { "properties": { "template": { "const": "diary" } } },
-                  "then": { "properties": { "sample": { "minItems": 2, "maxItems": 3 } } },
-                  "else": {
-                    "if": { "properties": { "template": { "enum": ["archive", "newspaper", "watch", "tarot", "receipt", "phone", "vitals"] } } },
-                    "then": { "properties": { "sample": { "minItems": 4, "maxItems": 4 } } },
-                    "else": { "properties": { "sample": { "minItems": 3, "maxItems": 3 } } }
-                  }
-                }
-              }
+            "if": { "properties": { "template": { "const": "scene" } } },
+            "then": { "properties": { "sample": { "maxItems": 3 } } }
+          },
+          {
+            "if": { "properties": { "template": { "const": "divider" } } },
+            "then": {
+              "properties": { "ornament": { "enum": ["star", "wave", "line", "star-trail", "vine", "engraving"] }, "sample": { "maxItems": 1 } },
+              "if": { "required": ["ornament"], "properties": { "ornament": { "enum": ["star-trail", "vine", "engraving"] } } },
+              "else": { "properties": { "sample": { "minItems": 1 } } }
             }
+          },
+          {
+            "if": { "properties": { "template": { "const": "chapter" } } },
+            "then": {
+              "properties": { "ornament": { "const": "winged-book" }, "sample": { "minItems": 2, "maxItems": 3 } },
+              "if": { "required": ["ornament"] },
+              "else": { "properties": { "sample": { "minItems": 3 } } }
+            }
+          },
+          {
+            "if": { "properties": { "template": { "const": "aside" } } },
+            "then": { "properties": { "ornament": { "const": "quill" } } }
+          },
+          {
+            "if": { "properties": { "template": { "const": "quote" } } },
+            "then": { "properties": { "ornament": { "const": "quotation" } } }
+          },
+          {
+            "if": { "properties": { "template": { "enum": ["aside", "note", "quote", "map"] } } },
+            "then": { "properties": { "sample": { "minItems": 2, "maxItems": 2 } } }
+          },
+          {
+            "if": { "properties": { "template": { "const": "ticket" } } },
+            "then": { "properties": { "sample": { "minItems": 3, "maxItems": 4 } } }
+          },
+          {
+            "if": { "properties": { "template": { "const": "diary" } } },
+            "then": { "properties": { "sample": { "minItems": 2, "maxItems": 3 } } }
+          },
+          {
+            "if": { "properties": { "template": { "enum": ["archive", "newspaper", "watch", "tarot", "receipt", "phone", "vitals"] } } },
+            "then": { "properties": { "sample": { "minItems": 4, "maxItems": 4 } } }
+          },
+          {
+            "if": { "properties": { "template": { "enum": ["polaroid", "letter", "postcard", "telegram", "scroll"] } } },
+            "then": { "properties": { "sample": { "minItems": 3, "maxItems": 3 } } }
           },
           {
             "if": { "properties": { "template": { "enum": ["scene", "polaroid", "postcard"] } } },
             "then": {
-              "required": ["art"],
+              "anyOf": [{ "required": ["image"] }, { "required": ["art"] }],
               "properties": {
+                "image": { "$ref": "#/$defs/id" },
                 "art": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/id" } }
               }
             }
@@ -123,10 +152,6 @@
           {
             "if": { "properties": { "template": { "enum": ["scene", "polaroid", "letter", "postcard", "ticket", "telegram", "note"] } } },
             "then": { "properties": { "placement": { "enum": ["block", "float-start", "float-end"] } } }
-          },
-          {
-            "if": { "properties": { "template": { "const": "divider" } } },
-            "then": { "properties": { "ornament": { "enum": ["star", "wave", "line"] } } }
           },
           {
             "if": { "properties": { "template": { "enum": ["scene", "polaroid", "chapter"] } } },

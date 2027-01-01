@@ -186,3 +186,15 @@ test('内置预制素材包支持按需下载、SHA-256 校验、双源回退与
   assert.equal(cleared.ready, false)
   assert.equal(await mgr.readPrint('letter-closed-1111111111111111.webp'), null)
 })
+
+test('老照片保留剧情字段和袋面属性，只共享无字相纸和内衬', async () => {
+  const basic = readingGroup(basicManifest, 'paper', '基础组件', new Set(), p => '/assets/' + p)
+  const compiled = compileReading({ enabled: true, selected: ['paper/polaroid'], groups: [basic] })
+  assert.match(compiled.prompt, /无配图时画面说明直接显影/)
+  const [block] = splitReading('【拍立得｜雪夜车站｜末班车｜一月｜风格=暗夜烫金｜抬头=北站｜副题=冬日｜徽章=皇冠｜印章=存档】', compiled, false)
+  assert.deepEqual(block.fields, ['雪夜车站', '末班车', '一月'])
+  const { skin, header, sub, emblem, stamp } = block.props
+  assert.deepEqual([skin, header, sub, emblem, stamp], ['midnight-foil', '北站', '冬日', 'crown', '存档'])
+  const manifest = JSON.parse(await readFile(new URL('../src/shared/prints/manifest.json', import.meta.url), 'utf8'))
+  assert.deepEqual(Object.keys(manifest.entries['polaroid:full'].layers).sort(), ['face', 'liner'])
+})

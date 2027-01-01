@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="204" height="64" viewBox="0 0 204 64" fill="currentColor" fill-rule="evenodd" stroke="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <g>
+    <path d="M3 9 C25 22 54 2 73 28 C53 15 20 33 3 9 Z M10 13 C24 23 48 12 64 21 C47 15 26 28 10 13 Z"/>
+    <path d="M17 23 C36 30 54 16 69 29 C51 24 33 42 17 23 Z M23 26 C36 34 50 23 61 26 C49 25 37 37 23 26 Z M34 34 C48 34 54 28 66 31 C57 33 47 46 34 34 Z M40 35 Q47 38 59 32 Q49 40 40 35 Z"/>
+    <path d="M48 42 Q58 41 66 34 Q62 46 48 42 Z M58 47 Q62 46 66 41 Q66 49 58 47 Z M34 12 Q50 5 63 15 Q50 9 34 12 Z"/>
+    <path fill="none" stroke="currentColor" stroke-width="1.1" d="M73 23 Q78 22 83 25 M70 16 L75 19 M81 9 L87 19 M91 6 L94 14 M78 34 Q91 33 98 39 M78 38 Q87 37 94 41"/>
+    <path d="M73 28 Q90 25 102 36 L102 52 Q91 44 73 46 Z M74.7 29.3 Q89 27 101 37 L101 49 Q90 43 74.7 44.5 Z"/>
+    <path fill="none" stroke="currentColor" stroke-width="1.2" d="M70 32 L70 49 Q87 47 98 52 M83 56 Q90 53 97 55"/>
+    <path d="M67 51 Q90 47 102 54 L102 56 C89 49 78 55 67 51 Z M77 55 L79 53 L81 55 L79 57 Z M84 23 L86 21 L88 23 L86 25 Z"/>
+  </g>
+  <g transform="matrix(-1 0 0 1 204 0)">
+    <path d="M3 9 C25 22 54 2 73 28 C53 15 20 33 3 9 Z M10 13 C24 23 48 12 64 21 C47 15 26 28 10 13 Z"/>
+    <path d="M17 23 C36 30 54 16 69 29 C51 24 33 42 17 23 Z M23 26 C36 34 50 23 61 26 C49 25 37 37 23 26 Z M34 34 C48 34 54 28 66 31 C57 33 47 46 34 34 Z M40 35 Q47 38 59 32 Q49 40 40 35 Z"/>
+    <path d="M48 42 Q58 41 66 34 Q62 46 48 42 Z M58 47 Q62 46 66 41 Q66 49 58 47 Z M34 12 Q50 5 63 15 Q50 9 34 12 Z"/>
+    <path fill="none" stroke="currentColor" stroke-width="1.1" d="M73 23 Q78 22 83 25 M70 16 L75 19 M81 9 L87 19 M91 6 L94 14 M78 34 Q91 33 98 39 M78 38 Q87 37 94 41"/>
+    <path d="M73 28 Q90 25 102 36 L102 52 Q91 44 73 46 Z M74.7 29.3 Q89 27 101 37 L101 49 Q90 43 74.7 44.5 Z"/>
+    <path fill="none" stroke="currentColor" stroke-width="1.2" d="M70 32 L70 49 Q87 47 98 52 M83 56 Q90 53 97 55"/>
+    <path d="M67 51 Q90 47 102 54 L102 56 C89 49 78 55 67 51 Z M77 55 L79 53 L81 55 L79 57 Z M84 23 L86 21 L88 23 L86 25 Z"/>
+  </g>
+  <path d="M102 3 C103.6 13 104 15 115 17 C104 19 103.6 21 102 31 C100.4 21 100 19 89 17 C100 15 100.4 13 102 3 Z M102 12 L105 17 L102 22 L99 17 Z M98 57 L102 54 L106 57 L102 62 Z M100.5 57 L102 56 L103.5 57 L102 59 Z"/>
+  <path fill="none" stroke="currentColor" stroke-width="1.1" d="M96 22 L92 26 M108 22 L112 26 M97 12 L95 10 M107 12 L109 10"/>
+</svg>

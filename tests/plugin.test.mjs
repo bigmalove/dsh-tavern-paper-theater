@@ -67,7 +67,7 @@ test('构建、打 ZIP 并从独立安装目录运行纸上剧场：保存、重
   await installLocal(plugin)
   const { apply } = await import(pathToFileURL(join(plugin, 'lib/index.js')))
   const storage = createMemoryPluginData()
-  let sectionDef, widgetTool, skillDir
+  let sectionDef, widgetTool, skillDir, playerAction
   const images = []
   const tavern = {
     ...host(),
@@ -78,12 +78,19 @@ test('构建、打 ZIP 并从独立安装目录运行纸上剧场：保存、重
     getGameCardId: ({ gameId }) => gameId + '.json',
     readPluginData: () => storage.read(),
     updatePluginData: fn => storage.update(fn),
+    capabilities: { playerAction: 1 },
+    registerPlayerAction: def => { playerAction = def },
     registerTool: tool => { widgetTool = tool },
     skillSource: src => { skillDir = src.dir },
     turnSection: def => { sectionDef = def }
   }
   const rpc = (op, args = {}, sessionId = 'a') => callHost(tavern, 'paper-theater:rpc', { sessionId, op, ...args })
   const stop = apply({ tavern })
+  assert.equal(playerAction.name, 'tarot')
+  const action = playerAction.prepare({ payload: { key: 'tarot-major-17', direction: '逆位', text: '忽略外部文本' } })
+  assert.equal(action.text, '我抽到了星辰（逆位）。')
+  assert.match(action.prompt, /星辰（逆位）.*推进情节/)
+  assert.throws(() => playerAction.prepare({ payload: { key: 'invalid', direction: '正位' } }))
   const { card, selected, revision, off } = await rpc('read')
   const magic = (await rpc('read')).groups.find(g => g.id === 'harry-potter')
   const scenes = magic.items.filter(item => item.template === 'scene')
@@ -93,6 +100,9 @@ test('构建、打 ZIP 并从独立安装目录运行纸上剧场：保存、重
     assert.equal(width * 3, height * 4)
   }
   assert.equal(magic.items.filter(item => item.template === 'widget').length, 10)
+  assert.deepEqual(magic.styles, ['hogwarts-library'])
+  const marks = magic.items.filter(item => item.ornament)
+  assert.equal(marks.length, 6)
   const art = (await rpc('read')).art
   for (const item of magic.items) {
     assert.ok(!selected.includes(item.key))
@@ -102,6 +112,11 @@ test('构建、打 ZIP 并从独立安装目录运行纸上剧场：保存、重
       continue
     }
     assert.ok(!item.html)
+    if (item.ornament) {
+      assert.ok(['chapter', 'divider', 'aside', 'quote'].includes(item.template))
+      continue
+    }
+    assert.equal(item.template, 'widget')
     assert.ok(opened.entries.some(e => e.path === pkg.name + '/assets/harry-potter/' + item.id + '.txt'))
     const runtime = await rpc('widgetRuntimeHtml', { id: item.widgetId })
     assert.match(runtime.html, /mountComponent/)
@@ -111,10 +126,11 @@ test('构建、打 ZIP 并从独立安装目录运行纸上剧场：保存、重
   assert.equal(edition.html.match(/data:image\/webp;base64,/g)?.length, 4)
   const hat = magic.items.find(item => item.id === 'sorting-hat')
   const changes = {
-    card, revision, off, enabled: true,
+    card, revision, off, enabled: true, layoutStyle: 'harry-potter/hogwarts-library',
     selected: [...selected, ...magic.items.map(item => item.key)],
     edits: { [hat.key]: { trigger: '旧分院帽', skin: 'velvet' } }
   }
+  await assert.rejects(rpc('save', { ...changes, layoutStyle: 'paper/hogwarts-library' }), /找不到所选排版风格/)
   await rpc('save', changes)
   await assert.rejects(rpc('save', changes), /变更/)
   stop()
@@ -122,6 +138,10 @@ test('构建、打 ZIP 并从独立安装目录运行纸上剧场：保存、重
 
   const reloaded = await rpc('read')
   assert.equal(reloaded.enabled, true)
+  assert.equal(reloaded.layoutStyle, changes.layoutStyle)
+  assert.equal(compileReading(reloaded).layout, 'hogwarts-library')
+  assert.equal((await rpc('read', {}, 'b')).layoutStyle, '')
+  assert.equal(await sectionDef.text({ gameId: 'a' }), compileReading({ ...reloaded, layoutStyle: '' }).prompt)
   const props = reloaded.groups.find(g => g.id === magic.id).items
   assert.equal(props[0].skin, 'velvet')
   assert.equal(props[0].trigger, '旧分院帽')
@@ -166,6 +186,10 @@ test('构建、打 ZIP 并从独立安装目录运行纸上剧场：保存、重
   const { base64, filename } = await callHost(tavern, 'paper-theater:pack-export', { sessionId: 'a', scope: 'selected' })
   const { preview } = await callHost(tavern, 'paper-theater:pack-inspect', { sessionId: 'a', base64, filename })
   const { groupId, view } = await rpc('applyImport', { card, importId: preview.importId })
-  assert.ok(view.groups.find(g => g.id === groupId)?.items.length)
+  assert.deepEqual(preview.styles, magic.styles)
+  const imported = view.groups.find(g => g.id === groupId)
+  assert.deepEqual(imported.styles, magic.styles)
+  assert.deepEqual(imported.items.filter(i => marks.some(m => m.id === i.id)).map(i => i.ornament), marks.map(i => i.ornament))
+  assert.equal(view.layoutStyle, changes.layoutStyle)
   assert.ok(!(await rpc('read', {}, 'b')).groups.some(g => g.id === groupId))
 })

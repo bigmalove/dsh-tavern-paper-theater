@@ -13,6 +13,7 @@ const PLUGIN_ID = 'dsh-tavern-paper-theater'
 const PLUGIN_ROOT = path.dirname(fileURLToPath(import.meta.url))
 const TOKENS_CSS_FILE = path.join(PLUGIN_ROOT, 'src/styles/tokens.css')
 const PAPER_CSS_FILE = path.join(PLUGIN_ROOT, 'src/styles/paper.css')
+const LAYOUT_CSS_FILE = path.join(PLUGIN_ROOT, 'src/styles/folio.css')
 const PRINTS_DIR = path.join(PLUGIN_ROOT, 'src/shared/prints')
 
 const OUT_ASSETS_DIR = path.join(PLUGIN_ROOT, 'assets')
@@ -141,6 +142,7 @@ async function buildClient({ check = false } = {}) {
   const esbuild = loadEsbuild()
   const tokensCss = (await readFile(TOKENS_CSS_FILE, 'utf8')).replace(/\r\n?/g, '\n').trim()
   const paperCss = tokensCss + '\n' + (await readFile(PAPER_CSS_FILE, 'utf8')).replace(/\r\n?/g, '\n')
+  const layoutCss = await readFile(LAYOUT_CSS_FILE, 'utf8')
   const prints = await loadPrintsManifest()
 
   const hostExternalsPlugin = {
@@ -169,6 +171,7 @@ async function buildClient({ check = false } = {}) {
     entryPoints: [path.join(PLUGIN_ROOT, 'src/client/entry.js')],
     bundle: true,
     platform: 'browser',
+    loader: { '.svg': 'text' },
     format: 'iife',
     globalName: '__PaperTheaterPluginExports',
     target: 'es2022',
@@ -181,7 +184,7 @@ async function buildClient({ check = false } = {}) {
       __DSH_PAPER_PRINTS__: JSON.stringify(prints),
       __DSH_ART_PREFIX__: JSON.stringify(assetPrefix),
       __DSH_PRINT_PREFIX__: JSON.stringify(assetPrefix + 'prints/'),
-      __PAPER_THEATER_CSS__: JSON.stringify(paperCss)
+      __PAPER_THEATER_CSS__: JSON.stringify(paperCss + '\n' + layoutCss)
     },
     plugins: [hostExternalsPlugin],
     write: false,

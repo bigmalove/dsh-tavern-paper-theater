@@ -3,9 +3,11 @@ import { callHost } from './transport.js'
 import React from 'react'
 import ReactDOM from 'react-dom'
 import { createPaperWeb } from './paper/client.js'
+import { tarotAction } from './paper/tarot-action.js'
 import { mountCard } from './paper/mount.js'
+import { renderFolio } from './paper/folio.js'
 import { setPrintLoader } from './paper/props/original/prints.js'
-import { compileReading, splitReading } from '../shared/contract.js'
+import { compileReading, splitReading, MARKER_PATTERN } from '../shared/contract.js'
 
 const PLUGIN_ID = 'dsh-tavern-paper-theater'
 const PANEL_ID = 'paper-theater'
@@ -13,7 +15,6 @@ const HEADER_TOOL_ID = 'paper-theater'
 const STYLE_ID = 'dsh-paper-theater-plugin-style'
 const PRINTS_CACHE_NAME = 'dsh-paper-theater-prints-v1'
 const ICON_PATH = 'M3 5h18v14H3z M3 6l9 7 9-7 M3 18l6-6m6 0 6 6'
-const MARKER_PATTERN = /^[ \t]*【[^【】\r\n]+】[ \t]*$/gm
 
 const h = React.createElement
 const { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } = React
@@ -394,7 +395,7 @@ export function apply(ctx) {
     return html
   }
 
-  function useSessionCardField(sessionId, field) {
+  function useReadingSnapshot(sessionId) {
     const snap = useSyncExternalStore(
       readingStore.subscribe,
       () => readingStore.getSnapshot(sessionId),
@@ -405,6 +406,11 @@ export function apply(ctx) {
       watchGameState(sessionId)
       readingStore.ensure(sessionId)
     }, [sessionId])
+    return snap
+  }
+
+  function useSessionCardField(sessionId, field) {
+    const snap = useReadingSnapshot(sessionId)
     if (!snap?.catalog) return ''
     if (field === 'path') return snap.catalog.card || ''
     if (field === 'name') return snap.catalog.cardName || ''
@@ -455,20 +461,15 @@ export function apply(ctx) {
     }
   })
 
+  function PaperTheaterTurn({ gameId, children }) {
+    const { compiled } = useReadingSnapshot(gameId)
+    return renderFolio(h, compiled?.layout, children)
+  }
+
   function PaperTheaterMarkerView({ match, gameId, turn, streaming }) {
-    const snap = useSyncExternalStore(
-      readingStore.subscribe,
-      () => readingStore.getSnapshot(gameId),
-      () => readingStore.getSnapshot(gameId)
-    )
+    const snap = useReadingSnapshot(gameId)
     const hostRef = useRef(null)
     const mountedRef = useRef(null)
-
-    useEffect(() => {
-      if (!gameId) return
-      watchGameState(gameId)
-      readingStore.ensure(gameId)
-    }, [gameId])
 
     const blocks = snap?.catalog?.enabled && snap?.compiled
       ? splitReading(match, snap.compiled, Boolean(streaming))
@@ -491,6 +492,8 @@ export function apply(ctx) {
       const handle = mountCard(host, {
         block,
         identity,
+        watchTarot: identity && block.item.template === 'tarot' && block.fields[0] === '随机'
+          ? tarotAction(ui, gameId, turn) : undefined,
         effect,
         slot: false,
         readingMode: 'book',
@@ -504,7 +507,7 @@ export function apply(ctx) {
         mountedRef.current = null
         handle.dispose()
       }
-    }, [canRender, block?.raw, block?.item?.key, identity, effect, gameId])
+    }, [canRender, block?.raw, block?.item?.key, block?.ornament, block?.image?.src, identity, effect, gameId])
 
     if (plainFallback) return h('div', { className: 'pt-plain' }, block.fallback)
     if (!canRender) return h('span', null, match)
@@ -584,7 +587,15 @@ export function apply(ctx) {
     }))
   }
 
-  // 3) 正文行内标记渲染（独立 React 组件，不在 marker.render 顶层调用 Hook）
+  // 只包裹宿主渲染的正文，保留 Markdown、内联媒体和原有标记挂载点。
+  if (typeof ui.registerTurnView === 'function') {
+    registerSafely('paper-theater: turn view', () => ui.registerTurnView({
+      id: 'folio', label: '纸上剧场',
+      render: ({ gameId, children }) => h(PaperTheaterTurn, { gameId }, children)
+    }))
+  }
+
+  // 正文行内标记渲染（独立 React 组件，不在 marker.render 顶层调用 Hook）
   if (typeof ui.registerTextMarker === 'function') {
     registerSafely('paper-theater: text marker', () => ui.registerTextMarker({
       pattern: MARKER_PATTERN,

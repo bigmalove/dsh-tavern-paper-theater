@@ -1,4 +1,4 @@
-import { tarotFace } from '../../tarot-deck.js'
+import { drawnCard, loadTarotFace, tarotFace } from '../../tarot-deck.js'
 import { loadTextureImage } from '../surface.js'
 import { discardStill } from './still.js'
 import { hasAnimationWork } from './frames.js'
@@ -33,7 +33,9 @@ export function artworkKey({ block, props }) {
   if (props?.plain) return ''
   const { template } = block.item
   // 塔罗的自选图只属于牌背，牌面由正文牌名独立决定。
-  if (template === 'tarot') return tarotFace(block.fields?.[0])
+  if (template === 'tarot') return block.fields?.[0] === '随机'
+    ? drawnCard(props?.state?.draw)?.key || ''
+    : tarotFace(block.fields?.[0])
   if (block.image?.src || Object.values(props?.textures || {}).some(Boolean)) return ''
   const preset = props?.skin?.preset || block.props?.skin || block.item.skin
   switch (template) {
@@ -50,12 +52,7 @@ export function artworkKey({ block, props }) {
 
 async function loadArtwork(key) {
   if (!key || typeof __DSH_ART_PREFIX__ !== 'string') return null
-  if (key.startsWith('tarot-')) {
-    // 只持有本张牌，避免逐张浏览后全副牌常驻全局纹理缓存。
-    const face = new Image()
-    face.src = __DSH_ART_PREFIX__ + 'art-' + key + '.webp'
-    return face.decode().then(() => face, () => null)
-  }
+  if (key.startsWith('tarot-')) return loadTarotFace(key)
   const load = name => loadTextureImage(__DSH_ART_PREFIX__ + 'art-' + name + '.webp')
   if (key !== 'watch') return load(key)
   const [lid, dial] = await Promise.all([load('watch'), load('dial')])

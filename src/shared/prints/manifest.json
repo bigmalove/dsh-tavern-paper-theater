@@ -297,26 +297,6 @@
           "d": 1.125,
           "sha256": "1070647742bb7a616f92fc6e4719695f8ea28e0a7eb1c19a84e83fda41bd3e30"
         },
-        "back": {
-          "file": "polaroid-back-3f536124a6ae02f0.webp",
-          "width": 648,
-          "height": 788,
-          "bytes": 19076,
-          "w": 576,
-          "h": 700,
-          "d": 1.125,
-          "sha256": "3f536124a6ae02f0f85eb180bd239c8d3fbf9946346bab14e3064b579ae37df9"
-        },
-        "sleeve": {
-          "file": "polaroid-sleeve-b49b19ca80812157.webp",
-          "width": 1113,
-          "height": 1106,
-          "bytes": 155450,
-          "w": 636,
-          "h": 632,
-          "d": 1.75,
-          "sha256": "b49b19ca8081215725deab031ba740aed760b914e9347832bcde9088b053a4e6"
-        },
         "liner": {
           "file": "polaroid-liner-3299f0cd97c526fc.webp",
           "width": 716,
@@ -326,16 +306,6 @@
           "h": 661,
           "d": 1.125,
           "sha256": "3299f0cd97c526fcf88daddcb52af3e0ba15e91349d27795c3a701d8ea782124"
-        },
-        "negative": {
-          "file": "polaroid-negative-cedccaf8e61af7ad.webp",
-          "width": 1024,
-          "height": 1024,
-          "bytes": 205144,
-          "w": 1024,
-          "h": 1024,
-          "d": 1,
-          "sha256": "cedccaf8e61af7ad4bf56397eec0825430fba22487684b56cee31ea41ce3b1d6"
         }
       }
     },
@@ -1271,6 +1241,6 @@
     }
   },
   "source": "flizzywine/dsh-tavern@media-assets/paper-theater/prints",
-  "totalFiles": 91,
-  "totalBytes": 6267046
+  "totalFiles": 88,
+  "totalBytes": 5887376
 }

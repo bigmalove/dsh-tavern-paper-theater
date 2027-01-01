@@ -178,6 +178,8 @@ function mountWhenVisible(root, options) {
       instance = universal[template](root, {
         ...props,
         artwork,
+        watchTarot: options.watchTarot,
+        preview: options.preview,
         frames,
         prepared,
         onStateChange(value) {
@@ -277,7 +279,8 @@ function mountWhenVisible(root, options) {
       return
     }
     activeScale = plateScale(template, initialWidth || root.getBoundingClientRect?.().width || width)
-    if (!canPrepare()) {
+    // 塔罗牌面随插件提供，未启用预制底图时也要加载已抽出的牌。
+    if (!canPrepare() && template !== 'tarot') {
       if (near) {
         if (props) props.plateScale = activeScale
         cancel = schedulePaint(() => loadLocally(), visible)

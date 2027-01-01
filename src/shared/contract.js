@@ -1,3 +1,5 @@
+import { activeLayout, isLayoutOrnament, layoutOrnament } from './layout.js'
+
 // 请求汇编、管理页预览与两端阅读器共用的纸上剧场数据契约。
 export const templates = {
   scene: ['插画', '章次或题注', '标题', '副题'],
@@ -81,6 +83,10 @@ export const LEGACY_CHAPTER_BASE = Object.freeze({
 })
 
 export function fieldBounds(template, item = null) {
+  if (isLayoutOrnament(template, item?.ornament)) {
+    if (template === 'divider') return { min: 0, max: 1 }
+    if (template === 'chapter') return { min: 2, max: 3 }
+  }
   if (template === 'widget' && item && Array.isArray(item.fieldNames) && item.fieldNames.length) {
     const max = item.fieldNames.length
     const min = Math.max(1, Math.min(max, Number(item.minFields) || max))
@@ -183,7 +189,12 @@ const PROP_KEY_MAP = {
   票种: 'sub', 副标: 'sub', 副标题: 'sub', 副题: 'sub', sub: 'sub', subtitle: 'subtitle'
 }
 
-const PROP_PATTERN = /^(风格|材质|skin|抬头|机构|header|印章|章|stamp|封条|保密|tape|封印|警示|seal|徽章|纹章|emblem|色调|颜色|accent|票种|副标|副题|副标题|sub|subtitle)\s*[=＝]\s*(.+)$/i
+const propNames = Object.keys(PROP_KEY_MAP).join('|')
+const PROP_PATTERN = new RegExp('^(' + propNames + ')\\s*[=＝]\\s*(.+)$', 'i')
+// 兼容模型把属性写到右括号外的情况。仅接受空格分开的已知属性，避免吞掉后续正文。
+const outsideProp = String.raw`(?:${propNames})[=＝][^\s【】|｜]+`
+export const MARKER_PATTERN = new RegExp(String.raw`^[ \t　]*【[^【】\r\n]+】(?:[ \t　]*${outsideProp}(?:[ \t　]+${outsideProp})*)?[ \t　]*$`, 'gmi')
+const markerLine = new RegExp(MARKER_PATTERN.source, 'i')
 const SCENE_PROP_PATTERN = /^(字效|文字特效|特效|排版|textEffect)\s*[=＝]\s*(.+)$/i
 
 const WIDGET_EMBLEM_ALIASES = {
@@ -229,8 +240,8 @@ export function normalizeWidgetEmblem(raw) {
   return ''
 }
 
-const INTERACTIVE_SKIN_PROMPT = '互动卡片末尾可按需附可选属性（不写则用默认）：风格按本件列出的名称填写，未列出时可用风格=旧棉纸/牛皮档案/暗夜烫金/现代白卡/羊皮古卷，抬头=…，印章=…，封条=…，徽章=燕鸥/海锚/罗盘/星芒/皇冠/羽翼/花环/无。'
-const WIDGET_SKIN_PROMPT = '自定义小组件末尾可按需附可选属性（不写则用默认）：风格=…（按该组件列出的可选风格填写），抬头=…，印章=…，封条=…，徽章=…。'
+const INTERACTIVE_SKIN_PROMPT = '互动卡片可选属性（不写则用默认）：风格按本件列出的名称填写，未列出时可用风格=旧棉纸/牛皮档案/暗夜烫金/现代白卡/羊皮古卷，抬头=…，印章=…，封条=…，徽章=燕鸥/海锚/罗盘/星芒/皇冠/羽翼/花环/无。'
+const WIDGET_SKIN_PROMPT = '自定义小组件可选属性（不写则用默认）：风格=…（按该组件列出的可选风格填写），抬头=…，印章=…，封条=…，徽章=…。'
 const SCENE_TEXT_PROMPT = '插画支持纯图（只写【触发词】）或在图片下方独立排版文字（不在图片上叠字）：1 项为题注，2～3 项可作章节首页（章次｜标题｜副题）；末尾可按需附 字效=活字压印/烫金流光/水墨晕染/雾散浮现/竖排朱印/无。'
 
 export const effects = { still: '静态', mist: '水墨流光', dust: '浮光微粒', curl: '纸页微弯', rive: 'Rive 动画' }
@@ -302,13 +313,15 @@ export const SCENES = [
 
 【密电｜案卷04｜目标已离开码头，勿上末班船。｜特别调查局 · 23:17｜风格=牛皮档案｜抬头=特别调查局｜封条=绝密｜印章=归档】
 
-【拍立得｜海边书店｜十年前躲雨的午后｜2016.08.17｜风格=旧棉纸】
+【拍立得｜海边书店｜十年前躲雨的午后｜2016.08.17｜风格=旧棉纸｜抬头=午后书店｜副题=夏日留影｜徽章=星芒｜印章=珍藏】
 
 【明信片｜海边书店｜把灯留到最后一个人走。｜书店店主｜风格=现代白卡｜抬头=海边书店】`
   }
 ]
 
 export const marker = item => '【' + [item.trigger, ...item.sample].join('｜') + '】'
+// 试读默认让玩家抽，素材包的四字段样例仍用于演示指定牌。
+export const previewMarker = item => item.template === 'tarot' ? marker({ ...item, sample: ['随机'] }) : marker(item)
 export const syntaxOf = item => {
   if (item.template === 'dropcap') return '自动用于同组章首后的首段'
   const all = item.template === 'widget' && Array.isArray(item.fieldNames)
@@ -359,7 +372,11 @@ export function compileReading(catalog, preview = false) {
     const defaultTextEffect = item.template === 'scene' && item.textEffect && item.textEffect !== 'none' && Object.hasOwn(TEXT_EFFECTS, item.textEffect)
       ? '默认字效：' + TEXT_EFFECTS[item.textEffect]
       : ''
-    lines.push([syntax, item.note, defaultTextEffect, materials, widgetSkins, item.art?.length > 1 && '可选画面：' + [...new Set(item.art.map(a => a.name))].join('、')].filter(Boolean).join('  '))
+    const tarotHint = item.template === 'tarot'
+      ? '故事中途指定牌时按上式写牌名、正位或逆位、关键词和牌义，直接展示牌面，接着叙事。若让玩家抽牌决定后续走向，在本轮故事末尾单独写【' + item.trigger + '｜随机｜占卜问题】（问题可省略），写完即停。玩家抽牌时才随机产生牌名和正逆位，不要预告或代抽。等收到玩家抽牌结果后，结合牌义和当前情境续写剧情。'
+      : ''
+    const photoHint = item.template === 'polaroid' ? '无配图时画面说明直接显影，宜简短。题字与日期或署名写在正面白边，抬头、副题、徽章、印章可定制相纸袋。' : ''
+    lines.push([syntax, item.note, tarotHint, photoHint, defaultTextEffect, materials, widgetSkins, item.art?.length > 1 && '可选画面：' + [...new Set(item.art.map(a => a.name))].join('、')].filter(Boolean).join('  '))
   }
   const enabled = preview || catalog.enabled
   const extraHints = [
@@ -368,12 +385,14 @@ export function compileReading(catalog, preview = false) {
   ]
   const prompt = !enabled || !lines.length || conflicts.size ? '' : [
     '纸上剧场',
-    '剧情适合时可在正文中另起一段使用以下组件，不必每轮使用。每个组件独占一行，字段写故事实际内容，字段内不写【】、竖线或换行。',
+    '剧情适合时可在正文中另起一段使用以下组件，不必每轮使用。每个组件独占一行，以【开头，以】结束。字段写故事实际内容，字段内不写【】、竖线或换行。',
+    ...(hasBuiltinInteractive || hasWidgetInteractive ? ['可选属性写在最后一个字段之后、】之前，每个属性前加一个｜。格式示例：【触发词｜字段内容｜风格=风格名｜抬头=标题】。】后不要追加属性。'] : []),
     ...extraHints,
     ...lines
   ].join('\n')
   return {
     prompt,
+    layout: activeLayout(catalog, preview),
     conflicts: [...conflicts],
     initials,
     active,
@@ -439,17 +458,25 @@ export function splitReading(text, compiled, streaming = false) {
     }
     const open = raw.match(/^`{3,}|^~{3,}/)
     if (open) { fence = open[0]; continue }
-    if (/^(?: {4}|\t)/.test(line[0]) || !/^【[^【】]+】$/.test(raw)) continue
-    const [word, ...rest] = raw.slice(1, -1).split(/[|｜]/).map(s => s.trim())
+    if (/^(?: {4}|\t)/.test(line[0]) || !markerLine.test(raw)) continue
+    const close = raw.indexOf('】')
+    const [word, ...rest] = raw.slice(1, close).split(/[|｜]/).map(s => s.trim())
     const item = compiled.lookup(word)
     if (!item) continue
-    const { fields, props } = peelProps(rest, INTERACTIVE_TEMPLATES.includes(item.template), item)
+    const interactive = INTERACTIVE_TEMPLATES.includes(item.template)
+    const suffix = raw.slice(close + 1).trim()
+    if (suffix && !interactive) continue
+    if (suffix) rest.push(...suffix.split(/\s+/))
+    const { fields, props } = peelProps(rest, interactive, item)
     const { min, max } = fieldBounds(item.template, item)
-    if (fields.length < min || fields.length > max || fields.some(f => !f)) continue
+    const draw = item.template === 'tarot' && fields[0] === '随机'
+    if (fields.some(f => !f) || (draw ? fields.length > 2 : fields.length < min || fields.length > max)) continue
     if (line.index > start) result.push({ text: text.slice(start, line.index), start, initial })
     const image = item.image || item.art?.find(a => matches(a, fields[0])) || item.art?.[0]
-    const show = compiled.enabled && compiled.active.has(item.key) && (!item.art?.length || Boolean(image))
-    result.push({ item, image, fields, props, raw, start: line.index, show, fallback: fields.join('\n') || item.name || word })
+    const show = !(draw && streaming) && compiled.enabled && compiled.active.has(item.key) && (!item.art?.length || Boolean(image))
+    const ornament = layoutOrnament(item, compiled.layout)
+    const fallback = draw ? ['塔罗 · 等待抽牌', fields[1]].filter(Boolean).join('\n') : fields.join('\n') || (ornament && item.template === 'divider' ? '⁂' : item.name || word)
+    result.push({ item, image, fields, props, raw, start: line.index, show, fallback, ...(ornament ? { ornament } : {}) })
     initial = show && item.template === 'chapter' && compiled.initials.has(item.group)
     start = line.index + line[0].length
   }
@@ -487,7 +514,10 @@ export function applyItemEdits(groups, edits, artMap, resolve) {
       if (typeof edit.name === 'string' && edit.name) item.name = edit.name
       if (typeof edit.trigger === 'string' && edit.trigger) item.trigger = edit.trigger
       if (Array.isArray(edit.aliases)) item.aliases = [...new Set(edit.aliases.filter(Boolean))].filter(a => a !== item.trigger)
-      if (typeof edit.note === 'string') item.note = edit.note
+      // 旧编辑器保存皮肤时也会把内置说明一起写入。仅替换原样保留的旧说明。
+      const oldTarotNote = original.key === 'paper/tarot' &&
+        /^(?:翻牌查看占卜结果。用|指定牌面用)标准韦特塔罗牌名，如愚者、星辰、权杖三、圣杯骑士、宝剑王后、星币国王。$/.test(edit.note)
+      if (typeof edit.note === 'string' && !oldTarotNote) item.note = edit.note
       const bounds = fieldBounds(item.template, item)
       if (Array.isArray(edit.sample) && edit.sample.length >= bounds.min && edit.sample.length <= bounds.max) item.sample = [...edit.sample]
       if (item.template === 'widget') {

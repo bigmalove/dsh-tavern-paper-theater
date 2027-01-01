@@ -1,0 +1,102 @@
+/* 页间印记既可单独出现，也能继承整页色板。 */
+.pt-imprint.pt-unit {
+  color:var(--pt-ink,var(--dsh-ui-paper-ink));
+  font-family:var(--dsh-ui-paper-font);letter-spacing:.035em;text-indent:0;line-height:1.85;
+  margin:1.2em auto;white-space:normal
+}
+.pt-imprint svg {
+  display:block;margin:auto;height:auto;max-width:100%;color:var(--pt-metal,var(--dsh-ui-paper-accent))
+}
+.pt-imprint header {text-align:center;line-height:1.4;padding:.5em 0}
+.pt-imprint header svg {width:min(10.5em,76%);margin-bottom:.65em}
+.pt-imprint header small,.pt-imprint header span,.pt-imprint figure figcaption {
+  display:block;font-size:.78em;letter-spacing:.16em;color:var(--pt-muted,var(--dsh-ui-paper-heading))
+}
+.pt-imprint header small {font-weight:600;letter-spacing:.3em}
+.pt-imprint header h2 {
+  color:var(--pt-ruby,var(--dsh-ui-paper-heading));font-family:inherit;font-weight:700;
+  font-size:clamp(1.25em,7cqi,1.85em);letter-spacing:.1em;margin:.3em 0;border:0;padding:0
+}
+.pt-imprint figure svg {width:min(18em,90%)}
+.pt-imprint[data-pt-ornament="engraving"] figure svg {width:min(13em,76%)}
+.pt-imprint figure figcaption {margin-top:.25em}
+.pt-imprint blockquote {
+  display:flex;align-items:flex-start;gap:clamp(.45em,3cqi,1.1em);padding:.45em 4%;
+  background:none;border:0;text-align:start;color:var(--pt-green,var(--dsh-ui-paper-heading))
+}
+.pt-imprint blockquote svg {flex:none;width:clamp(1.6em,10cqi,2.6em);margin:.2em 0 0}
+.pt-imprint blockquote>div {flex:1;min-width:0}
+.pt-imprint blockquote p {font-weight:600;font-size:1.05em;text-indent:0;line-height:1.9}
+.pt-imprint cite {font-size:.78em;color:var(--pt-muted,var(--dsh-ui-paper-ink));margin-top:.4em}
+.pt-imprint aside {
+  display:flow-root;padding:.8em 1em;border-inline-start:2px solid var(--pt-metal,var(--dsh-ui-paper-rule));
+  background:color-mix(in srgb,var(--pt-metal,var(--dsh-ui-paper-rule)) 9%,transparent);
+  font-size:.9em;line-height:1.85
+}
+.pt-imprint aside svg {float:inline-end;width:min(2.9em,22%);margin:0 0 0 .6em}
+.pt-imprint aside .pt-art {max-width:8em;float:inline-start;margin:0 .7em .2em 0}
+.pt-imprint aside strong {color:var(--pt-ruby,var(--dsh-ui-paper-accent));letter-spacing:.1em}
+.pt-imprint aside p {text-indent:0;margin-top:.2em}
+
+/* 霍格沃茨藏书版。纸面内仅对普通正文和页间印记排版，保留独立道具的材质。 */
+.pt-page.pt-bound {padding:0;background:transparent}
+.pt-folio {
+  --pt-paper:#f9f2df;--pt-ink:#382d25;--pt-ruby:#792e27;--pt-metal:#92652d;
+  --pt-green:#244f47;--pt-muted:#755537;--pt-edge:#a16e282e;--pt-line:#b69154a3;
+  width:100%;container-type:inline-size;box-sizing:border-box;isolation:isolate;
+  color:var(--pt-ink);font-family:var(--dsh-ui-paper-font);white-space:normal;overflow-wrap:anywhere;
+  background:
+    radial-gradient(ellipse at bottom right,var(--pt-edge),transparent 50%),
+    linear-gradient(95deg,var(--pt-edge),transparent 14% 86%,var(--pt-edge)),
+    repeating-linear-gradient(96deg,#714b2304 0 1px,transparent 1px 4px),var(--pt-paper);
+  border:1px solid var(--pt-line);box-shadow:inset 0 0 1em var(--pt-edge);text-align:start;
+  line-height:1.9;letter-spacing:.032em;text-indent:0;display:flow-root
+}
+:is([data-ds-dark-theme], [data-paper-dark="true"], .pt-page[data-dark="true"], .pt-page[data-mode="quiet"]) .pt-folio {
+  --pt-paper:#182322;--pt-ink:#e4dcc6;--pt-ruby:#edab88;--pt-metal:#d4ad6d;
+  --pt-green:#afd1bf;--pt-muted:#ceb790;--pt-edge:#060e1080;--pt-line:#c5a36480
+}
+.pt-page[data-mode="book"][data-dark="false"] .pt-folio {
+  --pt-paper:#f9f2df;--pt-ink:#382d25;--pt-ruby:#792e27;--pt-metal:#92652d;
+  --pt-green:#244f47;--pt-muted:#755537;--pt-edge:#a16e282e;--pt-line:#b69154a3
+}
+.pt-leaf {
+  margin:clamp(5px,1.5cqi,10px);padding:0 clamp(12px,6cqi,56px) 1.3em;
+  border:1px solid var(--pt-line);outline:1px solid var(--pt-line);outline-offset:3px
+}
+.pt-running-head {
+  display:flex;align-items:center;gap:.9em;color:var(--pt-muted);
+  font-size:clamp(10px,2.3cqi,12px);letter-spacing:.14em;line-height:1.4;min-height:48px
+}
+.pt-running-head [lang="en"],.pt-colophon span {font-family:Georgia,'Times New Roman',serif;text-transform:uppercase;letter-spacing:.18em}
+.pt-running-head i {height:1px;flex:1;background:var(--pt-line)}
+.pt-bookmark {
+  align-self:flex-start;padding:.8em 0 .95em;margin-top:calc(-1 * clamp(6px,1.5cqi + 1px,11px));
+  width:2em;background:linear-gradient(90deg,#601e20,#9b3a32 45%,#6f2220);
+  clip-path:polygon(0 0,100% 0,100% 100%,50% 85%,0 100%);color:#f7d896;font:700 1.5em/1 Georgia,serif;
+  text-align:center;letter-spacing:0;box-shadow:inset 0 0 0 3px #772429,inset 0 0 0 4px #cb9e54
+}
+.pt-typeset {display:flow-root;max-width:38em;margin:0 auto;font-family:inherit;color:inherit;line-height:2;min-width:0}
+.pt-typeset .pt-prose {text-align:justify}
+.pt-typeset :is(.pt-slot,.pt-mount):first-child .pt-imprint {margin-top:.3em}
+.pt-typeset :is(.pt-slot,.pt-mount):last-child .pt-imprint {margin-bottom:.55em}
+/* 试读直接生成正文块，酒馆将每段标记之间的 Markdown 单独挂载。 */
+.pt-typeset .pt-slot:has([data-pt-ornament="winged-book"])+.pt-prose::first-letter,
+.pt-typeset .pt-mount:has([data-pt-ornament="winged-book"])+:is(.dsh-tavern-colored-markdown,.dsh-tavern-story-markdown) > p:first-child::first-letter,
+.pt-typeset .pt-mount:has([data-pt-ornament="winged-book"])+:is(.dsh-tavern-colored-markdown,.dsh-tavern-story-markdown) > div:first-child > p:first-child::first-letter {
+  float:left;font:700 3.25em/1.08 var(--dsh-ui-paper-font);margin:.055em .12em 0 0;color:var(--pt-ruby)
+}
+.pt-colophon {text-align:center;clear:both;margin-top:1em;color:var(--pt-metal);line-height:1.4}
+.pt-castle {mask: center / contain no-repeat;background:currentColor;width:min(100%,24em);aspect-ratio:480/76;margin:auto}
+.pt-colophon span {display:block;margin-top:.6em;font-size:clamp(9px,2.1cqi,11px);color:var(--pt-muted)}
+@container (max-width:360px) {
+  .pt-running-head span:last-child {display:none}
+  .pt-leaf {padding-inline:4.5cqi}
+  .pt-colophon span {letter-spacing:.11em}
+  .pt-imprint blockquote {padding-inline:0}
+}
+.pt-style-choice .pt-mgr-preview-box {margin-top:0;border-radius:2px}
+.pt-style-choice .pt-mgr-row {font-weight:600}
+.pt-style-link {margin-top:10px;font-size:var(--dsh-ui-fs-sm);color:var(--dsh-ui-accent)}
+.pt-pack-tabs {flex-wrap:wrap;gap:2px}
+.pt-pack-tabs .pt-mgr-btn {padding-inline:7px}

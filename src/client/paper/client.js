@@ -9,6 +9,7 @@ import {
   INTERACTIVE_TEMPLATES,
   skinOptions,
   marker,
+  previewMarker,
   syntaxOf,
   summaryOf,
   compileReading
@@ -16,6 +17,9 @@ import {
 import { renderPreviewDocument } from './mount.js'
 import { tarotDeck } from './tarot-deck.js'
 import { templateThumb } from './thumbnails.js'
+import { ornamentThumb } from './ornaments.js'
+import { LAYOUT_STYLES, isLayoutOrnament } from '../../shared/layout.js'
+import { magicLayoutScene } from '../../shared/magic-layout.js'
 import { createRenderer } from './render.js'
 import { createWidgetStudio } from './widget-studio.js'
 
@@ -114,12 +118,19 @@ function serializeEditsForSave(edits) {
 }
 
 function makeItemThumb(item) {
-  return item?.image?.src || item?.art?.[0]?.src || ''
+  return item?.image?.src || item?.art?.[0]?.src || ornamentThumb(item?.ornament)
 }
 
 function shortTemplateLabel(item) {
   if (!item) return ''
   return templates[item.template]?.[0] || ''
+}
+
+function compactCategoryLabel(item) {
+  const cat = shortTemplateLabel(item)
+  if (cat === '互动卡片') return '互动'
+  if (cat === '排版组件') return '排版'
+  return cat || '组件'
 }
 
 function allItemsOf(catalog) {
@@ -168,12 +179,14 @@ function previewScenes(catalog) {
     ['雾港六件', ['harbor/wax-letter', 'harbor/ferry-ticket', 'harbor/secret-telegram',
       'harbor/antique-map', 'paper/polaroid', 'harbor/private-diary']],
     ['通用道具', ['paper/archive', 'paper/newspaper', 'paper/scroll', 'paper/watch', 'paper/tarot']],
-    ['哈利波特', items.filter(item => item.group === 'harry-potter').map(item => item.key)],
+    ['哈利波特', items.filter(item => item.group === 'harry-potter' && !item.ornament).map(item => item.key)],
     ['现代道具', ['paper/receipt', 'paper/phone', 'paper/vitals']]
   ].map(([shortTitle, keys]) => {
     const cards = keys.map(key => items.find(i => i.key === key)).filter(i => i?.sample)
-    return { id: 'demo-' + keys[0], shortTitle, keys, text: cards.map(marker).join('\n\n') }
+    return { id: 'demo-' + keys[0], shortTitle, keys, text: cards.map(previewMarker).join('\n\n') }
   })
+  const marks = items.filter(i => i.group === 'harry-potter' && isLayoutOrnament(i.template, i.ornament))
+  if (marks.length) examples.push(magicLayoutScene(marks))
   return [...(catalog?.scenes?.length ? catalog.scenes : SCENES), ...examples.filter(s => s.text)]
 }
 
@@ -371,13 +384,43 @@ export function createPaperWeb(deps) {
     const cls = large ? 'pt-mgr-thumb pt-mgr-thumb-lg' : 'pt-mgr-thumb'
     const inner = src ? h('img', {
       src, alt: item?.name || '', decoding: 'async',
-      style: src !== cover ? { objectFit: 'contain' } : undefined,
+      style: src && src === cover && src.startsWith('data:image/svg+xml,')
+        ? { objectFit: 'contain', padding: '6px', background: '#fbf3de', boxSizing: 'border-box' }
+        : src !== cover ? { objectFit: 'contain' } : undefined,
       onError: src === cover ? () => setFailed(cover) : undefined
     }) : shortTemplateLabel(item) || '＋'
     if (onClick) {
       return h('button', { type: 'button', className: cls, 'aria-label': '预览' + (item?.name || ''), onClick }, inner)
     }
     return h('span', { className: cls, 'aria-hidden': true }, inner)
+  }
+
+  function PackIcon({ kind }) {
+    const common = { width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }
+    if (kind === 'grid') {
+      return h('svg', common,
+        h('rect', { x: 2, y: 2, width: 5, height: 5, rx: 1 }),
+        h('rect', { x: 9, y: 2, width: 5, height: 5, rx: 1 }),
+        h('rect', { x: 2, y: 9, width: 5, height: 5, rx: 1 }),
+        h('rect', { x: 9, y: 9, width: 5, height: 5, rx: 1 })
+      )
+    }
+    if (kind === 'list') {
+      return h('svg', common,
+        h('line', { x1: 2.5, y1: 4, x2: 13.5, y2: 4 }),
+        h('line', { x1: 2.5, y1: 8, x2: 13.5, y2: 8 }),
+        h('line', { x1: 2.5, y1: 12, x2: 13.5, y2: 12 })
+      )
+    }
+    if (kind === 'eye') {
+      return h('svg', common,
+        h('path', { d: 'M1.5 8s2.5-4 6.5-4 6.5 4 6.5 4-2.5 4-6.5 4-6.5-4-6.5-4Z' }),
+        h('circle', { cx: 8, cy: 8, r: 1.8 })
+      )
+    }
+    return h('svg', common,
+      h('path', { d: 'M11.2 2.4a1.6 1.6 0 0 1 2.3 2.3L6 12.2 2.5 13.5l1.3-3.5 7.4-7.6Z' })
+    )
   }
 
   function Editor({ sessionId, onClose, embedded = false }) {
@@ -391,6 +434,11 @@ export function createPaperWeb(deps) {
     const [promptExpanded, setPromptExpanded] = React.useState(false)
     const [search, setSearch] = React.useState('')
     const [category, setCategory] = React.useState('')
+    const [packView, setPackView] = React.useState(() => {
+      try { return localStorage.getItem('pt-pack-view') === 'list' ? 'list' : 'grid' } catch { return 'grid' }
+    })
+    const [onlySelected, setOnlySelected] = React.useState(false)
+    const [night, setNight] = React.useState(false)
     const [sceneIdx, setSceneIdx] = React.useState(0)
     const [stories, setStories] = React.useState(() => SCENES.map(s => s.text))
     const [insertGroup, setInsertGroup] = React.useState('')
@@ -684,6 +732,7 @@ export function createPaperWeb(deps) {
             card: state.card,
             revision: state.revision,
             enabled: state.enabled,
+            layoutStyle: state.layoutStyle,
             selected: state.selected,
             off: state.off,
             overrides: state.overrides,
@@ -953,6 +1002,7 @@ export function createPaperWeb(deps) {
         card: catalog.card,
         revision: catalog.revision,
         enabled: catalog.enabled,
+        layoutStyle: catalog.layoutStyle,
         selected: nextSelected,
         off: nextOff,
         overrides: nextOverrides,
@@ -1087,6 +1137,14 @@ export function createPaperWeb(deps) {
               )
             )
           })(),
+          catalog.layoutStyle && h('button', {
+            type: 'button', className: 'pt-mgr-row-main pt-style-link',
+            onClick: () => {
+              setCategory('排版风格')
+              setSearch('')
+              pushPage({ page: 'pack', groupId: catalog.layoutStyle.slice(0, catalog.layoutStyle.lastIndexOf('/')) })
+            }
+          }, '排版风格 · ' + LAYOUT_STYLES[catalog.layoutStyle.split('/').pop()].name + (compiled.layout ? '' : '（已暂停）') + '  ›'),
           h('div', { className: 'pt-mgr-sec' }, '组件包'),
           catalog.groups.map(group => {
             const total = group.items.length
@@ -1173,38 +1231,83 @@ export function createPaperWeb(deps) {
       )
     }
 
+    function renderLayout(group, id) {
+      const styleKey = group.id + '/' + id
+      const chosen = catalog.layoutStyle === styleKey
+      const items = group.items.filter(i => isLayoutOrnament(i.template, i.ornament))
+      const scene = magicLayoutScene(items)
+      const demo = { ...catalog, layoutStyle: styleKey, off: [], enabled: true, selected: scene.keys }
+      return h('section', { key: id, className: 'pt-style-choice' },
+        h(SwitchRow, {
+          label: LAYOUT_STYLES[id].name, checked: chosen,
+          onChange: on => enqueueSave({ ...catalog, layoutStyle: on ? styleKey : '' })
+        }),
+        h('p', { className: 'pt-mgr-note' }, '整楼使用羊皮纸、烫金纹饰与城堡书标。可沿用已有的章节分隔和引文，切换风格不增加提示词。'),
+        chosen && !compiled.layout && h('p', { className: 'pt-mgr-note', role: 'status' },
+          '已为本卡保存。' + (!catalog.enabled ? '请在首页启用纸上剧场。' : '请启用此组件包。')),
+        h('div', { className: 'pt-mgr-preview-bar' },
+          h('strong', null, '样章试读'),
+          h('div', { className: 'pt-mgr-strip' }, ['日间', '夜读'].map((title, i) =>
+            h('button', {
+              key: title, type: 'button', 'aria-pressed': night === Boolean(i),
+              className: 'pt-mgr-btn' + (night === Boolean(i) ? ' pt-mgr-btn-pill' : ''),
+              onClick: () => setNight(Boolean(i))
+            }, title)))),
+        h('div', { className: 'pt-mgr-preview-box' }, h(Demo, { catalog: demo, source: scene.text, dark: night })),
+        h('p', { className: 'pt-mgr-note' }, '试读展示包内纹饰。要让模型调用，请在「排版组件」中勾选。整楼效果需在酒馆的「正文样式」中选用「纸上剧场」。')
+      )
+    }
+
     function renderPack() {
       const group = catalog.groups.find(g => g.id === current.groupId)
       if (!group) return renderHome()
       const enabled = !catalog.off.includes(group.id)
       const q = search.trim()
       const availableCategories = CATEGORIES.filter(cat => group.items.some(i => templates[i.template]?.[0] === cat))
-      const matchesList = group.items.filter(item => {
+      if (group.styles?.length) availableCategories.push('排版风格')
+      const showingStyles = category === '排版风格' && group.styles?.length
+      const baseMatches = group.items.filter(item => {
         if (category && templates[item.template]?.[0] !== category) return false
         if (!q) return true
         return [item.name, item.trigger, ...(item.aliases || [])].some(v => v && v.includes(q))
       })
+      const selectedInBase = baseMatches.filter(i => catalog.selected.includes(i.key)).length
+      const matchesList = onlySelected
+        ? baseMatches.filter(i => catalog.selected.includes(i.key))
+        : baseMatches
       const allSelected = matchesList.length > 0 && matchesList.every(i => catalog.selected.includes(i.key))
+      const switchPackView = mode => {
+        setPackView(mode)
+        try { localStorage.setItem('pt-pack-view', mode) } catch {}
+      }
+      const toggleItemSelect = key => enqueueSave({ ...catalog, selected: toggle(catalog.selected, key) })
+      const openItemAction = item => {
+        if (item.template === 'dropcap') return
+        if (item.studio) pushPage({ page: 'studio', widgetId: item.widgetId || item.id })
+        else openItemEditor(item, group.id)
+      }
       return h('div', { className: 'pt-mgr' },
         renderBar(group.name, '预览', () => pushPage({ page: 'preview' })),
-        h('div', { className: 'pt-mgr-body' },
-          h(SwitchRow, {
-            label: '启用组件包',
-            checked: enabled,
-            onChange: () => enqueueSave({ ...catalog, off: toggle(catalog.off, group.id) })
-          }),
-          h('p', { className: 'pt-mgr-note' }, enabled ? (group.desc || '开启后本卡可选组件会进入提示词。') : '已关闭，保留包内的勾选。'),
+        h('div', { className: 'pt-mgr-body pt-pack-body' },
+          h('div', { className: 'pt-pack-head' },
+            h(SwitchRow, {
+              label: '启用组件包',
+              checked: enabled,
+              onChange: () => enqueueSave({ ...catalog, off: toggle(catalog.off, group.id) })
+            }),
+            h('p', { className: 'pt-mgr-note pt-pack-desc' }, enabled ? (group.desc || '开启后本卡可选组件会进入提示词。') : '已关闭，保留包内的勾选。')
+          ),
           group.id === 'studio' && h('button', {
             type: 'button',
             className: 'pt-mgr-btn pt-mgr-btn-pill',
             style: { marginBottom: '8px' },
             onClick: () => pushPage({ page: 'studio', widgetId: '' })
           }, '打开小组件设计工坊'),
-          h(SearchBox, {
+          !showingStyles && h(SearchBox, {
             bare: true, panel: true, inputClassName: 'pt-mgr-input',
             label: '搜索名称、触发词或别名', value: search, onChange: setSearch
           }),
-          availableCategories.length > 1 && h('div', { className: 'pt-mgr-strip', style: { marginTop: '8px' } },
+          availableCategories.length > 1 && h('div', { className: 'pt-mgr-strip pt-pack-tabs', style: { marginTop: '8px' } },
             ['', ...availableCategories].map(cat => h('button', {
               key: cat || 'all',
               type: 'button',
@@ -1213,54 +1316,145 @@ export function createPaperWeb(deps) {
               onClick: () => setCategory(cat)
             }, cat || '全部'))
           ),
-          !matchesList.length
+          saveError && h('p', { role: 'alert', className: 'pt-mgr-alert' }, saveError),
+          showingStyles ? group.styles.map(id => renderLayout(group, id)) : !baseMatches.length
             ? h('p', { className: 'pt-mgr-note' }, '没有匹配的组件')
             : h(React.Fragment, null,
-                h('div', { className: 'pt-mgr-stat' },
-                  h('span', null, '共 ' + matchesList.length + ' 个组件'),
-                  h('button', {
-                    type: 'button',
-                    className: 'pt-mgr-btn',
-                    onClick: () => {
-                      const nextSet = new Set(catalog.selected)
-                      for (const it of matchesList) {
-                        if (allSelected) nextSet.delete(it.key)
-                        else nextSet.add(it.key)
-                      }
-                      enqueueSave({ ...catalog, selected: [...nextSet] })
-                    }
-                  }, allSelected ? '全不选' : '全选')
-                ),
-                matchesList.map(item => {
-                  const checked = catalog.selected.includes(item.key)
-                  return h('div', { className: 'pt-mgr-row', key: item.key },
-                    h('input', {
-                      type: 'checkbox',
-                      className: 'pt-mgr-check',
-                      'aria-label': '选择' + item.name,
-                      checked,
-                      onChange: () => enqueueSave({ ...catalog, selected: toggle(catalog.selected, item.key) })
-                    }),
-                    h(Thumb, { item, large: true, onClick: item.sample ? () => setQuickItem(item) : undefined }),
+                h('div', { className: 'pt-mgr-stat pt-pack-stat' },
+                  h('div', { className: 'pt-pack-stat-info' },
+                    h('span', null, '已选 ' + selectedInBase + ' / 共 ' + baseMatches.length),
+                    (selectedInBase > 0 || onlySelected) && h('button', {
+                      type: 'button',
+                      className: 'pt-pack-chip' + (onlySelected ? ' is-active' : ''),
+                      'aria-pressed': onlySelected,
+                      onClick: () => setOnlySelected(v => !v)
+                    }, '只看已选')
+                  ),
+                  h('div', { className: 'pt-pack-stat-actions' },
+                    h('div', { className: 'pt-pack-view-toggle', role: 'group', 'aria-label': '视图切换' },
+                      h('button', {
+                        type: 'button',
+                        className: 'pt-pack-view-btn' + (packView === 'grid' ? ' is-active' : ''),
+                        'aria-pressed': packView === 'grid',
+                        title: '紧凑网格视图',
+                        onClick: () => switchPackView('grid')
+                      }, h(PackIcon, { kind: 'grid' }), h('span', null, '网格')),
+                      h('button', {
+                        type: 'button',
+                        className: 'pt-pack-view-btn' + (packView === 'list' ? ' is-active' : ''),
+                        'aria-pressed': packView === 'list',
+                        title: '详细列表视图（显示完整触发语法）',
+                        onClick: () => switchPackView('list')
+                      }, h(PackIcon, { kind: 'list' }), h('span', null, '列表'))
+                    ),
                     h('button', {
                       type: 'button',
-                      className: 'pt-mgr-row-main',
-                      onClick: () => item.template !== 'dropcap' && openItemEditor(item, group.id)
-                    },
-                      h('span', { className: 'pt-mgr-row-text' },
-                        h('strong', null, item.name),
-                        h('small', null, syntaxOf(item))
-                      )
-                    ),
-                    item.template !== 'dropcap' && h('button', {
-                      type: 'button',
-                      className: 'pt-mgr-btn',
-                      onClick: () => item.studio
-                        ? pushPage({ page: 'studio', widgetId: item.widgetId || item.id })
-                        : openItemEditor(item, group.id)
-                    }, item.studio ? '工坊' : '编辑')
+                      className: 'pt-mgr-btn pt-pack-select-all',
+                      disabled: !matchesList.length,
+                      onClick: () => {
+                        const nextSet = new Set(catalog.selected)
+                        for (const it of matchesList) {
+                          if (allSelected) nextSet.delete(it.key)
+                          else nextSet.add(it.key)
+                        }
+                        enqueueSave({ ...catalog, selected: [...nextSet] })
+                      }
+                    }, allSelected ? '全不选' : '全选')
                   )
-                })
+                ),
+                !matchesList.length
+                  ? h('p', { className: 'pt-mgr-note' }, '当前筛选下没有已选组件')
+                  : packView === 'grid'
+                    ? h('div', { className: 'pt-pack-grid' },
+                        matchesList.map(item => {
+                          const checked = catalog.selected.includes(item.key)
+                          const cover = makeItemThumb(item)
+                          const catLabel = compactCategoryLabel(item)
+                          const syntax = syntaxOf(item)
+                          return h('div', {
+                            key: item.key,
+                            className: 'pt-pack-card',
+                            'data-selected': checked ? 'true' : 'false',
+                            title: item.name + (syntax ? '\n' + syntax : ''),
+                            onClick: () => toggleItemSelect(item.key)
+                          },
+                            h('input', {
+                              type: 'checkbox',
+                              className: 'pt-mgr-check pt-pack-card-check',
+                              'aria-label': '选择' + item.name,
+                              checked,
+                              onClick: e => e.stopPropagation(),
+                              onChange: () => toggleItemSelect(item.key)
+                            }),
+                            cover
+                              ? h('button', {
+                                  type: 'button',
+                                  className: 'pt-pack-card-thumb',
+                                  'aria-label': '预览' + item.name,
+                                  onClick: e => {
+                                    e.stopPropagation()
+                                    if (item.sample) setQuickItem(item)
+                                    else openItemAction(item)
+                                  }
+                                }, h('img', {
+                                  src: cover,
+                                  alt: item.name || '',
+                                  decoding: 'async',
+                                  style: cover.startsWith('data:image/svg+xml,')
+                                    ? { objectFit: 'contain', padding: '4px', background: '#fbf3de', boxSizing: 'border-box' }
+                                    : undefined
+                                }))
+                              : h('span', { className: 'pt-pack-badge', 'data-cat': catLabel, 'aria-hidden': true }, catLabel),
+                            h('span', { className: 'pt-pack-card-name' }, item.name),
+                            h('span', { className: 'pt-pack-card-actions', onClick: e => e.stopPropagation() },
+                              item.sample && h('button', {
+                                type: 'button',
+                                className: 'pt-pack-icon-btn',
+                                'aria-label': '预览' + item.name,
+                                title: '快速预览',
+                                onClick: () => setQuickItem(item)
+                              }, h(PackIcon, { kind: 'eye' })),
+                              item.template !== 'dropcap' && h('button', {
+                                type: 'button',
+                                className: 'pt-pack-icon-btn',
+                                'aria-label': (item.studio ? '工坊' : '编辑') + item.name,
+                                title: item.studio ? '在工坊打开' : '编辑组件',
+                                onClick: () => openItemAction(item)
+                              }, h(PackIcon, { kind: 'edit' }))
+                            )
+                          )
+                        })
+                      )
+                    : h('div', { className: 'pt-pack-list' },
+                        matchesList.map(item => {
+                          const checked = catalog.selected.includes(item.key)
+                          return h('div', { className: 'pt-mgr-row', key: item.key },
+                            h('input', {
+                              type: 'checkbox',
+                              className: 'pt-mgr-check',
+                              'aria-label': '选择' + item.name,
+                              checked,
+                              onChange: () => toggleItemSelect(item.key)
+                            }),
+                            h(Thumb, { item, large: true, onClick: item.sample ? () => setQuickItem(item) : undefined }),
+                            h('button', {
+                              type: 'button',
+                              className: 'pt-mgr-row-main',
+                              onClick: () => item.template !== 'dropcap' && openItemEditor(item, group.id)
+                            },
+                              h('span', { className: 'pt-mgr-row-text' },
+                                h('strong', null, item.name),
+                                h('small', null, syntaxOf(item))
+                              )
+                            ),
+                            item.template !== 'dropcap' && h('button', {
+                              type: 'button',
+                              className: 'pt-mgr-btn',
+                              onClick: () => openItemAction(item)
+                            }, item.studio ? '工坊' : '编辑')
+                          )
+                        })
+                      )
               ),
           group.id === 'custom' && h('button', {
             type: 'button',
@@ -1273,7 +1467,7 @@ export function createPaperWeb(deps) {
               className: 'pt-mgr-btn pt-mgr-btn-pill',
               disabled: exportBusy,
               onClick: () => exportPackFile({ scope: 'group', groupId: group.id })
-            }, exportBusy ? '导出中…' : group.id === 'harry-potter' ? '仅导出插画 (.dshpt)' : '导出此组件包 (.dshpt)')
+            }, exportBusy ? '导出中…' : group.id === 'harry-potter' ? '导出插画与排版 (.dshpt)' : '导出此组件包 (.dshpt)')
           )
         )
       )
@@ -1287,7 +1481,7 @@ export function createPaperWeb(deps) {
       const tarot = draft.template === 'tarot'
       const isScene = draft.template === 'scene'
       const scenePreviewMode = isScene ? (draft.previewMode || 'pure') : ''
-      const previewMarker = tarot && draft.previewCard
+      const draftMarker = tarot && draft.previewCard && draft.previewCard !== '随机'
         ? marker({ ...previewItem, sample: [draft.previewCard, draft.previewDirection || '正位', '牌面预览', '正式牌义随剧情显示。'] })
         : isScene
           ? marker({
@@ -1298,7 +1492,7 @@ export function createPaperWeb(deps) {
                   ? [draft.sample[0] || previewItem.name || '潮水尽头']
                   : []
             })
-          : marker(previewItem)
+          : previewMarker(previewItem)
       const showImage = FIXED_IMAGE_TEMPLATES.includes(draft.template)
       const showEffects = EFFECT_TEMPLATES.includes(draft.template)
       const showTextEffects = TEXT_EFFECT_TEMPLATES.includes(draft.template)
@@ -1320,9 +1514,9 @@ export function createPaperWeb(deps) {
       const imageHint = draft.template === 'scene'
         ? '每个插画组件对应一张固定纯图，绝不在画面上叠字；上传自己的图片即可替换，也可搭配下方画面动效与图下文字特效作章节首页。'
         : tarot
-          ? '上传图片只改变牌背。正面按正文中的牌名匹配 78 张韦特塔罗，试翻只用于预览。'
+          ? '上传图片只改变牌背。可指定韦特牌面，或用【' + previewItem.trigger + '｜随机｜占卜问题】让玩家抽牌。试翻只用于预览。'
           : draft.template === 'polaroid'
-            ? '不上传时使用默认暗房底片；上传图片即可替换为自定义照片。'
+            ? '未上传时，画面说明会随光斑和颗粒一起显影。上传后显示原图，题字和日期或署名写在相纸下方。'
             : draft.template === 'postcard'
               ? '不上传时使用默认正面；上传图片即可替换为自定义封面。'
               : showSkin
@@ -1338,7 +1532,7 @@ export function createPaperWeb(deps) {
           h('div', { className: 'pt-mgr-preview-box' },
             draft.template === 'scene' && !previewItem.image
               ? h('p', { className: 'pt-mgr-note', style: { textAlign: 'center', margin: '18px 0' } }, '上传一张图片后，此处会显示插画预览')
-              : h(Demo, { catalog: previewCatalog, source: previewMarker, plain: false })
+              : h(Demo, { catalog: previewCatalog, source: draftMarker, plain: false })
           ),
           isScene && previewItem.image && h('div', { className: 'pt-mgr-strip', style: { marginTop: '4px' } },
             [
@@ -1355,13 +1549,13 @@ export function createPaperWeb(deps) {
           ),
           tarot && h('div', { className: 'pt-mgr-actions' },
             h('select', {
-              className: 'pt-mgr-select', 'aria-label': '试翻牌面', value: draft.previewCard || '',
+              className: 'pt-mgr-select', 'aria-label': '试翻牌面', value: draft.previewCard || '随机',
               onChange: e => setDraft({ ...draft, previewCard: e.target.value })
-            }, h('option', { value: '' }, '试翻牌面（78 张）'),
+            }, h('option', { value: '随机' }, '随机试抽（78 张）'),
             [...new Set(tarotDeck.map(card => card.group))].map(group =>
               h('optgroup', { key: group, label: group }, tarotDeck.filter(card => card.group === group).map(card =>
                 h('option', { key: card.key, value: card.name }, card.name))))),
-            draft.previewCard && h('button', {
+            draft.previewCard && draft.previewCard !== '随机' && h('button', {
               type: 'button', className: 'pt-mgr-btn',
               onClick: () => setDraft({ ...draft, previewDirection: draft.previewDirection === '逆位' ? '正位' : '逆位' })
             }, draft.previewDirection === '逆位' ? '切为正位' : '切为逆位')
@@ -1578,7 +1772,7 @@ export function createPaperWeb(deps) {
         step()
       }
       function insertMarker(item) {
-        const snippet = (text.trimEnd() ? '\n\n' : '') + marker(item) + '\n\n'
+        const snippet = (text.trimEnd() ? '\n\n' : '') + previewMarker(item) + '\n\n'
         const el = storyInputRef.current
         const rawPos = storyCursorRef.current !== null
           ? storyCursorRef.current
@@ -1675,7 +1869,7 @@ export function createPaperWeb(deps) {
             }, streamLen > 0 ? '停止流式' : '模拟流式')
           ),
           h('div', { className: 'pt-mgr-preview-box' },
-            h(Demo, { catalog: previewCatalog, source: shownText, plain, streaming: streamLen > 0, readingMode })
+            h(Demo, { catalog: previewCatalog, source: shownText, plain, streaming: streamLen > 0, readingMode, dark: night })
           )
         )
       )
@@ -1702,6 +1896,8 @@ export function createPaperWeb(deps) {
               pack.id ? 'ID: ' + pack.id : ''
             ].filter(Boolean).join(' · ')),
             pack.description && h('p', { className: 'pt-mgr-note' }, pack.description),
+            preview.styles?.length > 0 && h('p', { className: 'pt-mgr-note' },
+              '排版风格 · ' + preview.styles.map(id => LAYOUT_STYLES[id].name).join('、')),
             h('p', { className: 'pt-mgr-meta-line' },
               (stats.items || 0) + ' 个组件 · ' +
               (stats.images || 0) + ' 张图片 · ' +
@@ -1821,7 +2017,7 @@ export function createPaperWeb(deps) {
       quickItem && h(LargeModal, {
         open: true,
         title: quickItem.name,
-        subtitle: syntaxOf(quickItem),
+        subtitle: quickItem.template === 'tarot' ? '随机试抽 · 不会发送到对话' : syntaxOf(quickItem),
         onClose: () => setQuickItem(null),
         className: 'pt-editor'
       }, h('div', { className: 'pt-mgr-body' },
@@ -1830,11 +2026,11 @@ export function createPaperWeb(deps) {
             catalog: { ...catalog, enabled: true, selected: [quickItem.key], off: [] },
             source: quickItem.template === 'scene' && quickItem.textEffect && quickItem.textEffect !== 'none' && !(quickItem.sample?.length)
               ? marker({ ...quickItem, sample: ['第十二章', '退潮之前', '八月十七日 · 北岸灯塔'] })
-              : marker(quickItem),
+              : previewMarker(quickItem),
             plain: false
           })
         ),
-        quickItem.note && h('p', { className: 'pt-mgr-note' }, quickItem.note)
+        quickItem.template !== 'tarot' && quickItem.note && h('p', { className: 'pt-mgr-note' }, quickItem.note)
       ))
     )
   }

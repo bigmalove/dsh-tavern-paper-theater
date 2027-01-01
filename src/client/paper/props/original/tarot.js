@@ -1,4 +1,5 @@
 // universal-tarot-card.html · 仅保留组件运行时。
+import { drawTarot, drawnCard, loadTarotFace } from '../../tarot-deck.js'
 import { isLocalImageUrl } from './local-image.js'
 
 const PI = Math.PI,
@@ -1433,7 +1434,7 @@ function hotArea(hot, g) {
   hot.style.width = width / 10 + '%'
   hot.style.height = (height / g.H) * 100 + '%'
 }
-const css = `:host{display:block;min-width:0;max-width:680px;contain:content}*{box-sizing:border-box}section{--paper:#f4f0e6;--ink:#203d38;--dim:#696457;--rule:#b2a58c80;--bar:#23473e;--on:#fff8df;background:var(--paper);color:var(--ink);font:14px/1.65 system-ui,sans-serif;padding:14px 16px 17px;overflow:hidden;overflow-wrap:anywhere;touch-action:pan-y;border-radius:10px}section.dark{--paper:#192425;--ink:#efe5ce;--dim:#c1bda9;--rule:#d6c29255;--bar:#e0c799;--on:#21332f;color-scheme:dark}section.quiet{padding:6px 8px;background:transparent}section.stream{padding:5px 5px 10px;border-radius:4px}.meta,.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:space-between}.meta{font-size:12px;letter-spacing:.1em;color:var(--dim);padding:0 2px 10px;border-bottom:1px solid var(--rule)}.quiet .meta,.stream .meta{display:none}.stage{position:relative;width:100%;max-width:100%;margin:auto;isolation:isolate;touch-action:pan-y}.stream .stage{max-width:400px}.stage:before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%,#ad905624,transparent 69%);z-index:-1}.quiet .stage:before{display:none}canvas{display:block;width:100%;height:100%;pointer-events:none}.hot{position:absolute;left:22%;top:8%;width:53%;height:82%;border:none;touch-action:none;cursor:grab;padding:0;background:transparent;-webkit-tap-highlight-color:transparent;border-radius:7%;user-select:none;-webkit-user-select:none}.hot:active{cursor:grabbing}.hot:focus-visible,button:focus-visible,article:focus-visible{outline:2px solid var(--ink);outline-offset:3px}.controls{justify-content:center;border-top:1px solid var(--rule);padding-top:13px}.controls button{font:inherit;padding:7px 19px;min-height:40px;border-radius:24px;background:none;color:var(--ink);border:1px solid var(--rule);cursor:pointer}.controls .main{background:var(--bar);border-color:var(--bar);color:var(--on)}.msg{text-align:center;color:var(--dim);font-size:12px;margin:0 0 9px}.stream .msg{margin:3px}.stream .controls{padding-top:7px}.stream .controls button{font-size:13px;padding:4px 15px;min-height:34px}article{font:16px/1.95 ${serif};margin:16px auto 0;padding:8px 6px 0;max-block-size:21em;overflow:auto;white-space:pre-wrap;user-select:text;scrollbar-width:thin}article h3{font:600 1.4em/1.5 ${serif};margin:0 0 .3em}article p{margin:.5em 0 0}article div{font:13px/1.7 system-ui,sans-serif;color:var(--dim)}.plain article{margin:0;padding:10px;max-block-size:none}.fallback{position:absolute;inset:9% 27%;display:grid;place-items:center;border:6px double #c6ac70;background:repeating-linear-gradient(45deg,#143934 0 8px,#25483d 8px 9px);color:#e8c887;font:52px Georgia;border-radius:12px;box-shadow:3px 8px 0 #aa8a5e,5px 11px 16px #21170f47;transform:rotate(-5deg);pointer-events:none}.warn{color:var(--dim);text-align:center;font-size:12px}[hidden]{display:none!important}@media(max-width:420px){section{padding:9px 5px}.meta{padding-inline:6px}}`
+const css = `:host{display:block;min-width:0;max-width:680px;contain:content}*{box-sizing:border-box}section{--ink:#203d38;--dim:#696457;--rule:#b2a58c80;--bar:#23473e;--on:#fff8df;color:var(--ink);font:14px/1.65 system-ui,sans-serif;padding:14px 16px 17px;overflow:hidden;overflow-wrap:anywhere;touch-action:pan-y}section.dark{--ink:#efe5ce;--dim:#c1bda9;--rule:#d6c29255;--bar:#e0c799;--on:#21332f;color-scheme:dark}section.quiet{padding:6px 8px}section.stream{padding:5px 5px 10px}.meta,.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:space-between}.meta{font-size:12px;letter-spacing:.1em;color:var(--dim);padding:0 2px 10px}.quiet .meta,.stream .meta{display:none}.stage{position:relative;width:100%;max-width:100%;margin:auto;isolation:isolate;touch-action:pan-y}.stream .stage{max-width:400px}.stage:before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%,#ad905624,transparent 69%);z-index:-1}.quiet .stage:before{display:none}canvas{display:block;width:100%;height:100%;pointer-events:none}.hot{position:absolute;left:22%;top:8%;width:53%;height:82%;border:none;touch-action:none;cursor:grab;padding:0;background:transparent;-webkit-tap-highlight-color:transparent;border-radius:7%;user-select:none;-webkit-user-select:none}.hot:active{cursor:grabbing}.hot:focus-visible,button:focus-visible,article:focus-visible{outline:2px solid var(--ink);outline-offset:3px}.controls{justify-content:center;padding-top:13px}.controls button{font:inherit;padding:7px 19px;min-height:40px;border-radius:24px;background:none;color:var(--ink);border:1px solid var(--rule);cursor:pointer}.controls .main{background:var(--bar);border-color:var(--bar);color:var(--on)}.msg{text-align:center;color:var(--dim);font-size:12px;margin:0 0 9px}.stream .msg{margin:3px}.stream .controls{padding-top:7px}.stream .controls button{font-size:13px;padding:4px 15px;min-height:34px}article{font:16px/1.95 ${serif};margin:16px auto 0;padding:8px 6px 0;max-block-size:21em;overflow:auto;white-space:pre-wrap;user-select:text;scrollbar-width:thin}article h3{font:600 1.4em/1.5 ${serif};margin:0 0 .3em}article p{margin:.5em 0 0}article div{font:13px/1.7 system-ui,sans-serif;color:var(--dim)}.plain article{margin:0;padding:10px;max-block-size:none}.fallback{position:absolute;inset:9% 27%;display:grid;place-items:center;border:6px double #c6ac70;background:repeating-linear-gradient(45deg,#143934 0 8px,#25483d 8px 9px);color:#e8c887;font:52px Georgia;border-radius:12px;box-shadow:3px 8px 0 #aa8a5e,5px 11px 16px #21170f47;transform:rotate(-5deg);pointer-events:none}.warn{color:var(--dim);text-align:center;font-size:12px}[hidden]{display:none!important}@media(max-width:420px){section{padding:9px 5px}.meta{padding-inline:6px}}`
 /* 生命周期：挂载、懒初始化、热更新、交互提交、可见性与资源回收 */
 export function mountComponent(root, initialProps = {}) {
   const frames = initialProps.frames || globalThis
@@ -1454,13 +1455,15 @@ export function mountComponent(root, initialProps = {}) {
     meta = add('div', 'meta', box),
     tag = add('span', '', meta),
     badge = add('span', '', meta),
+    question = add('div', 'msg', box),
     stage = add('div', 'stage', box),
     fallback = add('div', 'fallback', stage),
     hot = add('button', 'hot', stage),
     msg = add('div', 'msg', box),
     tools = add('div', 'controls', box),
     toggle = add('button', 'main', tools),
-    reset = add('button', '', tools),
+    again = add('button', '', tools),
+    copy = add('button', '', tools),
     article = add('article', '', box),
     warn = add('div', 'warn', box)
   fallback.textContent = '✧'
@@ -1468,14 +1471,21 @@ export function mountComponent(root, initialProps = {}) {
   msg.id = 'tarot-help'
   hot.setAttribute('aria-describedby', msg.id)
   box.setAttribute('aria-label', '互动牌叠')
-  hot.type = reset.type = toggle.type = 'button'
-  reset.textContent = '复原'
+  copy.textContent = '复制结果'
+  again.textContent = '重新试抽'
+  again.type = hot.type = copy.type = toggle.type = 'button'
   article.setAttribute('aria-label', '牌面文本')
   article.tabIndex = 0
   warn.setAttribute('role', 'status')
   let props = {},
     s,
     f,
+    random = false,
+    drawing = false,
+    checking = false,
+    submitDraw,
+    stopWatching,
+    delivery = '',
     open = false,
     read = false,
     dead = false,
@@ -1522,10 +1532,16 @@ export function mountComponent(root, initialProps = {}) {
   }
   function label() {
     let busy = !!drag || pending !== null
-    badge.textContent = read ? '已读' : '未读'
+    const waiting = random && !f[0]
+    badge.textContent = random ? (waiting ? '待抽牌' : '已抽牌') : f[1]
+    again.hidden = !props.preview || !random || waiting || drawing || busy
+    copy.hidden = !!props.preview || !random || !open
+    toggle.disabled = hot.disabled = drawing || checking
     tag.textContent = s.labels.header || ''
-    toggle.textContent = open ? '收回牌叠' : read ? '再次抽牌' : '抽取并翻开'
-    hot.setAttribute('aria-label', open ? '收回牌面' : read ? '重开已读牌' : '抽取并翻开指定牌')
+    toggle.textContent = drawing ? '抽牌中…' : open ? '收起牌面' : waiting ? '随机抽一张' : '再次查看'
+    if (waiting && submitDraw) toggle.textContent = '抽牌并续写'
+    if (checking) toggle.textContent = '等待本轮完成…'
+    hot.setAttribute('aria-label', toggle.textContent)
     hot.setAttribute('aria-pressed', String(open))
     toggle.setAttribute('aria-expanded', String(open))
     msg.textContent = busy
@@ -1537,12 +1553,23 @@ export function mountComponent(root, initialProps = {}) {
       : open
         ? [f[1], read ? '已读' : '', reduced() ? '点击收回' : '轻拖看箔光 · 向左收回'].filter(Boolean).join(' · ')
         : read
-          ? '已读 · 可再次抽取'
+          ? '再次翻开查看同一张牌'
           : reduced()
             ? '点击直接翻开'
             : '轻触或拖出顶牌'
+    if (random && open && !busy) msg.textContent = delivery || (props.state?.sent ? '抽牌结果已回传' : '可复制抽牌结果')
+    if (random && props.preview && open && !busy) msg.textContent = '仅供试抽，不会发送到对话'
+    if (waiting && !busy) msg.textContent = '从 78 张牌中随机抽取 · 正逆位各半'
+    if (waiting && submitDraw && !busy) msg.textContent = '点击或拖出顶牌，自动发送抽牌结果并续写'
+    if (waiting && props.watchTarot && !submitDraw && !checking) msg.textContent = '仅在本地抽牌，不发送结果'
+    if (checking) msg.textContent = '正在等待酒馆完成本轮结算'
+    if (drawing) msg.textContent = '正在翻开牌面…'
     article.hidden = !(plain || open) || !f.some(Boolean)
-    if (plain) badge.textContent = '纯文本'
+    if (plain) {
+      badge.textContent = '纯文本'
+      toggle.hidden = random && !waiting
+      copy.hidden = true
+    } else toggle.hidden = false
   }
   function stop() {
     if (raf) frames.cancelAnimationFrame(raf)
@@ -1570,7 +1597,8 @@ export function mountComponent(root, initialProps = {}) {
     release()
     pending = null
     plain = true
-    stage.hidden = tools.hidden = msg.hidden = true
+    stage.hidden = msg.hidden = true
+    tools.hidden = !random
     box.classList.add('plain')
     free()
     label()
@@ -1694,9 +1722,54 @@ export function mountComponent(root, initialProps = {}) {
       fail(e)
     }
   }
-  function go(value) {
-    if (plain || dead) return
+  async function go(value) {
+    if (dead || checking || drawing || (plain && !random)) return
     release()
+    if (value && random && !f[0]) {
+      let draw
+      try {
+        draw = drawTarot()
+      } catch {
+        msg.textContent = '浏览器无法提供安全随机数，请换用支持 Web Crypto 的浏览器。'
+        msg.hidden = false
+        return
+      }
+      // 先锁定结果，异步解码、动画中断或离屏回收都不能重抽。
+      props.state = { draw, open: false, read: false }
+      props.onStateChange?.({ ...props.state })
+      f = [drawnCard(draw).name, draw.direction, '', '']
+      text()
+      drawing = true
+      stopWatching?.()
+      stopWatching = null
+      if (submitDraw) {
+        delivery = '已抽牌，正在提交并续写…'
+        submitDraw(draw).then(() => {
+          if (dead) return
+          delivery = '抽牌结果已回传'
+          props.state = { ...props.state, sent: true }
+          props.onStateChange?.({ ...props.state })
+          label()
+        }, () => {
+          if (dead) return
+          delivery = '未确认回传，请先检查对话，必要时复制结果'
+          label()
+        })
+      }
+      label()
+      const artwork = plain ? null : await loadTarotFace(draw.key).catch(() => null)
+      if (dead) return
+      props.artwork = artwork
+      dirty = true
+      drawing = false
+    }
+    if (plain) {
+      open = read = true
+      props.state = { ...props.state, open, read }
+      props.onStateChange?.({ ...props.state })
+      label()
+      return
+    }
     pending = !!value
     target = rest(value)
     label()
@@ -1718,7 +1791,7 @@ export function mountComponent(root, initialProps = {}) {
     request()
   }
   function begin(e) {
-    if (plain || pending !== null || drag || e.button !== 0 || e.isPrimary === false || reduced()) return
+    if (checking || drawing || plain || pending !== null || drag || e.button !== 0 || e.isPrimary === false || reduced()) return
     let b = stage.getBoundingClientRect()
     if (!b.width) return
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, k: 1000 / b.width, max: 0, start: open }
@@ -1750,13 +1823,16 @@ export function mountComponent(root, initialProps = {}) {
       dy = e.clientY - drag.y
     drag.max = Math.max(drag.max, Math.hypot(dx, dy))
     let d = drive(drag.start, dx * drag.k, dy * drag.k)
+    drag.reveal = d.p >= 0.5
+    // 确认松手前只露牌背，不能靠试拖偷看或重抽。
+    if (random && !f[0]) d.p = Math.min(d.p, 0.28)
     target = { ...d, a: lim((dx * drag.k) / 143), b: lim((dy * drag.k) / 133), l: 1 }
     request()
   }
   function end(e) {
     if (!drag || e.pointerId !== drag.id) return
     move(e)
-    let to = drag.max < 6 ? !drag.start : target.p >= 0.5
+    let to = drag.max < 6 ? !drag.start : drag.reveal
     go(to)
   }
   on(hot, 'pointerdown', begin)
@@ -1778,7 +1854,23 @@ export function mountComponent(root, initialProps = {}) {
     if (reduced() || e.detail === 0 || !window.PointerEvent) change()
   })
   on(toggle, 'click', change)
-  on(reset, 'click', () => go(false))
+  on(again, 'click', () => {
+    if (!props.preview || !random || drawing || pending !== null || drag) return
+    // 仅预览可清空试抽结果，正文始终保留首次抽牌。
+    open = read = false
+    target = rest(false)
+    o = { ...target, v: 0 }
+    f = fields([])
+    go(true)
+  })
+  on(copy, 'click', async () => {
+    try {
+      await navigator.clipboard.writeText([question.textContent, '我抽到了' + f[0] + '（' + f[1] + '）。'].filter(Boolean).join('\n'))
+      msg.textContent = '已复制，粘贴到对话中即可继续故事'
+    } catch {
+      msg.textContent = '复制失败，请手动复制下方牌名和正逆位'
+    }
+  })
   on(box, 'keydown', (e) => {
     if (plain || e.altKey || e.metaKey || e.ctrlKey || e.repeat) return
     if (e.key === 'Escape') go(false)
@@ -1837,6 +1929,13 @@ export function mountComponent(root, initialProps = {}) {
     props = { ...props, ...next }
     s = skinOf(props.skin || {})
     f = fields(props.fields)
+    random = f[0] === '随机'
+    question.textContent = random ? f[1] : ''
+    question.hidden = !question.textContent
+    if (random) {
+      const card = drawnCard(props.state?.draw)
+      f = card ? [card.name, props.state.draw.direction, '', ''] : ['', '', '', '']
+    }
     plain = !!props.plain
     quiet = props.mode === 'quiet'
     let different = !before || f.some((v, i) => v !== before[i]),
@@ -1846,7 +1945,8 @@ export function mountComponent(root, initialProps = {}) {
       release()
       stop()
       pending = null
-      open = !!props.state?.open
+      // 叙事牌默认亮出，玩家牌必须先抽过才能恢复正面。
+      open = random ? !!f[0] && !!props.state?.open : props.state?.open !== false
       read = !!props.state?.read || open
       target = rest(open)
       o = { ...target, v: 0 }
@@ -1867,7 +1967,8 @@ export function mountComponent(root, initialProps = {}) {
       (props.dark ? 'dark ' : '') +
       (plain ? 'plain ' : '') +
       (quiet ? 'quiet' : props.mode === 'stream' ? 'stream' : 'book')
-    stage.hidden = tools.hidden = msg.hidden = plain
+    stage.hidden = msg.hidden = plain
+    tools.hidden = plain && !random
     stage.style.aspectRatio = '1000 / 980'
     if (different || replace || wasPlain !== plain) text()
     label()
@@ -1883,6 +1984,7 @@ export function mountComponent(root, initialProps = {}) {
   function dispose() {
     if (dead) return
     dead = true
+    stopWatching?.()
     rev++
     stop()
     release()
@@ -1897,5 +1999,15 @@ export function mountComponent(root, initialProps = {}) {
     s = null
   }
   update(initialProps)
+  if (random && !f[0] && props.watchTarot) {
+    checking = true
+    label()
+    stopWatching = props.watchTarot(submit => {
+      if (dead || f[0]) return
+      checking = submit === undefined
+      submitDraw = submit
+      label()
+    })
+  }
   return { update, dispose }
 }

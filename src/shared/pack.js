@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { decodeMedia, imageKind } from './media.js'
 import { openZip, writeZip } from './zip.js'
 import { validateShortId } from './id.js'
+import { LAYOUT_STYLES, isLayoutOrnament } from './layout.js'
 import {
   templates,
   effects,
@@ -77,6 +78,9 @@ export function sanitizePins(raw) {
 // 仅投影已知字段；reading.json 中的相对路径不会直接变成 URL 或宿主文件路径。
 export function readingGroup(data, id, name, files, url, desc = '') {
   check(data?.format === PAPER_READING_FORMAT && Array.isArray(data.items) && data.items.length, '阅读清单格式无效')
+  const styles = data.styles ?? []
+  check(Array.isArray(styles) && styles.every(key => typeof key === 'string' && Object.hasOwn(LAYOUT_STYLES, key))
+    && new Set(styles).size === styles.length, '排版风格无效或重复')
   const images = new Map(), ids = new Set(), words = new Set()
   for (const image of data.images || []) {
     validateShortId(image.id)
@@ -100,7 +104,8 @@ export function readingGroup(data, id, name, files, url, desc = '') {
     const item = { id: x.id, group: id, key: id + '/' + x.id, template: t, name: x.name }
     if (t === 'dropcap') return item
     const aliases = x.aliases ?? []
-    const bounds = fieldBounds(t)
+    if (isLayoutOrnament(t, x.ornament)) item.ornament = x.ornament
+    const bounds = fieldBounds(t, item)
     check(Array.isArray(aliases) && Array.isArray(x.sample) && x.sample.length >= bounds.min && x.sample.length <= bounds.max && x.sample.every(field), '示例字段错误：' + x.id)
     for (const word of [x.trigger, ...aliases]) {
       check(field(word) && !words.has(word), '无效或重复触发词：' + word)
@@ -143,7 +148,7 @@ export function readingGroup(data, id, name, files, url, desc = '') {
       item.imageId = x.image
     }
     if (['float-start', 'float-end'].includes(x.placement)) item.placement = x.placement
-    if (t === 'divider') item.ornament = x.ornament === 'wave' ? 'wave' : x.ornament === 'star' ? 'star' : 'line'
+    if (t === 'divider' && !item.ornament) item.ornament = x.ornament === 'wave' ? 'wave' : x.ornament === 'star' ? 'star' : 'line'
     if (x.effect && t !== 'chapter') {
       check(EFFECT_TEMPLATES.includes(t) && Object.hasOwn(effects, x.effect), '未知画面动效')
       item.effect = x.effect
@@ -160,7 +165,7 @@ export function readingGroup(data, id, name, files, url, desc = '') {
     }
     return item
   })
-  return { id, name, desc, items }
+  return { id, name, desc, items, ...(styles.length ? { styles } : {}) }
 }
 
 export function slugifyPackId(raw, fallback = 'paper-pack') {

@@ -1,4 +1,5 @@
 // 独立纸上剧场插件服务端入口。
+import { prepareTarotAction } from '../shared/tarot.js'
 import { createTransport } from './transport.js'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -137,6 +138,10 @@ export function apply(ctx) {
         base64: Buffer.from(media.bytes).toString('base64')
       }
     }))
+  }
+
+  if (tavern.capabilities?.playerAction === 1 && typeof tavern.registerPlayerAction === 'function') {
+    keep(tavern.registerPlayerAction({ name: 'tarot', prepare: prepareTarotAction }))
   }
 
   // 5) 前台故事提示词注入（同时支持标准故事/剧本/白手套写作参考，总开关关闭时返回空串）

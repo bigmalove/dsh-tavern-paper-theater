@@ -38,6 +38,8 @@ import { auditWidgetHtml, buildWidgetTexturePrompt, WIDGET_EMBLEM_PRESETS } from
 import { createPrintsPackManager } from '../shared/prints-pack.js'
 import harborManifest from '../shared/reading.json'
 import magicScenes from '../shared/magic-scenes.js'
+import { magicLayout } from '../shared/magic-layout.js'
+import { isLayoutOrnament } from '../shared/layout.js'
 import magicProps from '../shared/harry-potter.json'
 import basicManifest from '../shared/basic.json'
 import printsManifest from '../shared/prints/manifest.json'
@@ -54,7 +56,7 @@ const BUILTIN_ASSET_PREFIX = '/api/dsh-tavern/plugin-assets/dsh-tavern-paper-the
 const magicGroup = {
   id: 'harry-potter',
   name: '哈利波特',
-  desc: '十件互动道具与九幅场景插画，涵盖霍格沃茨校园与通用奇幻场景。插画可单独使用，也可在图下添加标题和题注。',
+  desc: '十件互动道具、九幅插画、六枚页间印记和一套霍格沃茨藏书版排版风格。',
   items: magicProps.map(item => ({
     ...item,
     group: 'harry-potter',
@@ -408,7 +410,8 @@ export function createStandalonePaperTheater({
     const paper = readingGroup(basicManifest, 'paper', '基础组件', new Set((basicManifest.images || []).map(i => i.path)), builtImage, BASIC_DESC)
     const illustrations = readingGroup(magicScenes, magicGroup.id, magicGroup.name,
       new Set(magicScenes.images.map(image => image.path)), builtImage)
-    const magic = { ...magicGroup, items: [...magicGroup.items, ...illustrations.items] }
+    const layout = readingGroup(magicLayout, magicGroup.id, magicGroup.name, new Set(), builtImage)
+    const magic = { ...magicGroup, styles: layout.styles, items: [...magicGroup.items, ...illustrations.items, ...layout.items] }
     const baseItems = [...harbor.items, ...paper.items, ...illustrations.items]
 
     // 预加载本卡上传的媒体字节为 data URL，供同步函数 applyItemEdits/customGroup 直接引用。
@@ -543,6 +546,7 @@ export function createStandalonePaperTheater({
       issues,
       revision: choice.revision || 0,
       enabled: Boolean(choice.enabled),
+      layoutStyle: groups.some(g => g.styles?.some(id => g.id + '/' + id === choice.layoutStyle)) ? choice.layoutStyle : '',
       selected: Array.isArray(choice.selected) ? choice.selected : DEFAULT_SELECTED,
       off: Array.isArray(choice.off) ? choice.off : [],
       overrides: choice.overrides || {}
@@ -782,7 +786,8 @@ export function createStandalonePaperTheater({
       }
 
       if (['float-start', 'float-end'].includes(item.placement)) out.placement = item.placement
-      if (item.template === 'divider' && ['line', 'star', 'wave'].includes(item.ornament)) out.ornament = item.ornament
+      if (isLayoutOrnament(item.template, item.ornament) ||
+          (item.template === 'divider' && ['line', 'star', 'wave'].includes(item.ornament))) out.ornament = item.ornament
 
       const effectiveEffect = view.overrides?.[item.key] || item.effect
       if (EFFECT_TEMPLATES.includes(item.template) && effectiveEffect && Object.hasOwn(effects, effectiveEffect)) {
@@ -804,7 +809,9 @@ export function createStandalonePaperTheater({
     }
 
     check(items.length > 0, '没有可导出的标准纸上剧场组件')
-    const reading = { format: PAPER_READING_FORMAT, ...(images.length ? { images } : {}), items }
+    const styles = sourceGroup ? sourceGroup.styles : [...new Set(collected.flatMap(({ group }) => group.styles || []))]
+    const reading = { format: PAPER_READING_FORMAT, ...(images.length ? { images } : {}), items,
+      ...(styles?.length ? { styles } : {}) }
     const inherited = sourceGroup?.packMeta || {}
     const defaultId = scope === 'selected'
       ? slugifyPackId(meta.id || 'paper-selected', 'paper-selected')
@@ -864,6 +871,7 @@ export function createStandalonePaperTheater({
       pack: unpacked.meta,
       stats: unpacked.stats,
       items: unpacked.items,
+      styles: unpacked.reading.styles || [],
       scenes: unpacked.meta.scenes || [],
       conflicts,
       existingPack,
@@ -1091,9 +1099,12 @@ export function createStandalonePaperTheater({
         overrides[item.key] = effect
       }
     }
+    const layoutStyle = args.layoutStyle ?? view.layoutStyle
+    check(layoutStyle === '' || groups.some(g => g.styles?.some(id => g.id + '/' + id === layoutStyle)), '找不到所选排版风格')
     const next = {
       custom,
       edits,
+      layoutStyle,
       enabled: args.enabled,
       selected: items.filter(i => selected.has(i.key)).map(i => i.key),
       off: groups.filter(g => off.has(g.id)).map(g => g.id),

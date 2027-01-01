@@ -1,4 +1,6 @@
 import { compileReading, splitReading, templates, INTERACTIVE_TEMPLATES } from '../../shared/contract.js'
+import { renderFolio } from './folio.js'
+import { ornamentBody } from './ornaments.js'
 import { animatePaper, watchArt, setPreviewMotion } from './effects.js'
 import { resolveSkin } from './props/surface.js'
 import { mountOriginal, useOriginal } from './props/original/index.js'
@@ -246,13 +248,15 @@ export function mountCard(container, initial) {
     const propMounter = useOriginal(block) ? mountOriginal : Object.hasOwn(PROP_MOUNTERS, t) ? PROP_MOUNTERS[t] : null
     if (propMounter && INTERACTIVE_TEMPLATES.includes(t)) {
       const skin = t === 'widget' ? (block.props || {}) : resolveSkin(item, props, dark)
-      propHandle = propMounter(container, { block, skin, progress, slot, dark, readingMode, plain, loadWidgetHtml })
+      propHandle = propMounter(container, { block, skin, progress, watchTarot: initial.watchTarot, preview: initial.preview, slot, dark, readingMode, plain, loadWidgetHtml })
       rootNode = propHandle?.root || null
       return
     }
 
     let body
-    switch (t) {
+    if (block.ornament) {
+      body = ornamentBody(el, block, image ? makeArt(image, item, effect || 'still') : null)
+    } else switch (t) {
       case 'chapter':
         // 旧素材包兼容：纯文字章首，不在图片上叠字。
         body = el('header', null,
@@ -304,7 +308,8 @@ export function mountCard(container, initial) {
 
     const place = slot || open ? 'block' : (item.placement || 'block')
     const nextRoot = el('div', {
-      className: 'pt-unit pt-' + t + ' pt-' + place,
+      className: block.ornament ? 'pt-unit pt-imprint pt-' + place : 'pt-unit pt-' + t + ' pt-' + place,
+      'data-pt-ornament': block.ornament,
       'data-paper-template': t
     }, body)
 
@@ -329,7 +334,8 @@ export function mountCard(container, initial) {
       const prevFields = block?.fields
       const prevProps = block?.props
       const prevPlacement = block?.item?.placement
-      const prevOrnament = block?.item?.ornament
+      const prevOrnament = block.ornament
+      const prevDesign = block.item.ornament
       const prevSlot = slot
       const prevDark = dark
       const prevMode = readingMode
@@ -365,7 +371,7 @@ export function mountCard(container, initial) {
         prevItem.textEffect === block.item.textEffect &&
         JSON.stringify([prevItem.labels, prevItem.pins]) === JSON.stringify([block.item.labels, block.item.pins])
       if (prevIdentity === identity && sameDesign && sameFields && sameProps && prevImage === block.image?.src && prevEffect === effect &&
-          prevPlacement === block.item.placement && prevOrnament === block.item.ornament &&
+          prevPlacement === block.item.placement && prevDesign === block.item.ornament && prevOrnament === block.ornament &&
           prevSlot === slot && (prevDark === dark || propHandle?.themeIndependent) && prevMode === readingMode && prevPlain === plain) {
         return
       }
@@ -413,16 +419,8 @@ export function renderPreviewDocument(container, initial) {
     const blocks = compiled ? splitReading(text, compiled, streaming) : null
     const keep = new Set()
 
-    if (!blocks) {
-      clearMounted(keep)
-      page.textContent = ''
-      const trimmed = text.trim()
-      if (trimmed) page.append(el('div', { className: 'pt-prose', text: trimmed }))
-      return
-    }
-
     const fragment = document.createDocumentFragment()
-    for (const block of blocks) {
+    for (const block of blocks || [{ text }]) {
       if (!block.item) {
         const trimmed = block.text.trim()
         if (!trimmed) continue
@@ -440,7 +438,7 @@ export function renderPreviewDocument(container, initial) {
       let entry = mounted.get(key)
       if (!entry) {
         const host = el('div', { className: 'pt-slot' })
-        const handle = mountCard(host, { block, identity: null, effect, slot: false, dark, readingMode, plain, loadPixi, loadScript, loadWidgetHtml })
+        const handle = mountCard(host, { block, preview: true, identity: null, effect, slot: false, dark, readingMode, plain, loadPixi, loadScript, loadWidgetHtml })
         entry = { host, handle }
         mounted.set(key, entry)
       } else {
@@ -450,8 +448,9 @@ export function renderPreviewDocument(container, initial) {
     }
 
     clearMounted(keep)
-    page.textContent = ''
-    page.append(fragment)
+    const layout = !plain && compiled?.layout
+    page.classList.toggle('pt-bound', Boolean(layout))
+    page.replaceChildren(renderFolio(el, layout, fragment))
   }
 
   render()
