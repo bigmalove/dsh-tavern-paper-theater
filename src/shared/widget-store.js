@@ -139,11 +139,10 @@ export function createPaperWidgetStore({ store }) {
       `示例值数量须在 ${minFields}~${fieldNames.length} 个之间且不含【】、竖线或换行`)
 
     const skinPresets = normalizeSkinPresets(input.skinPresets ?? existing?.skinPresets)
-    check(skinPresets.length >= 1 && skinPresets.length <= 12, '材质预设须在 1~12 套之间')
-    const rawDefaultSkin = String(input.defaultSkin ?? existing?.defaultSkin ?? skinPresets[0].key).trim()
+    const rawDefaultSkin = String(input.defaultSkin ?? existing?.defaultSkin ?? skinPresets[0]?.key ?? '').trim()
     const defaultSkin = skinPresets.some(p => p.key === rawDefaultSkin)
       ? rawDefaultSkin
-      : (skinPresets.find(p => p.label === rawDefaultSkin)?.key || skinPresets[0].key)
+      : (skinPresets.find(p => p.label === rawDefaultSkin)?.key || skinPresets[0]?.key || '')
 
     const rawEmblem = String(input.defaultEmblem ?? existing?.defaultEmblem ?? 'none').trim()
     const defaultEmblem = Object.hasOwn(WIDGET_EMBLEM_PRESETS, rawEmblem) ? rawEmblem : 'none'

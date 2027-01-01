@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>折笺 · 纸上剧场</title>
+<script type="application/json" id="paper-theater-widget">
+{
+  "version": 1,
+  "name": "折叠便笺",
+  "trigger": "折笺",
+  "aliases": ["折纸条"],
+  "note": "收到一张折起的纸条时使用，展开后显示留言。",
+  "interaction": "点击封面展开便笺，再次点击收起。",
+  "fieldNames": ["题签", "留言", "落款"],
+  "minFields": 2,
+  "sample": ["给守灯人", "潮退后，沿着白色浮标一直走。", "渡口留字"],
+  "skinPresets": [{"key":"linen","label":"亚麻纸"},{"key":"mint","label":"薄荷纸"}],
+  "defaultSkin": "linen",
+  "textureSlots": []
+}
+</script>
+<style>
+.fold { margin:16px auto; width:90%; max-width:420px; background:#f4e8cd; color:#443123;
+  font:17px/1.9 serif; box-shadow:0 5px 12px #361f122b; overflow-wrap:anywhere }
+.fold.mint { background:#deebe2; color:#254333 }
+.fold button { display:flex; align-items:center; gap:12px; width:100%; padding:20px;
+  color:inherit; font:inherit; text-align:left; border:0; cursor:pointer; background:linear-gradient(#fff3,transparent 92%,#40231212) }
+.fold button::after { content:"展开"; margin-left:auto; flex:none; font:12px sans-serif; opacity:.8 }
+.fold button[aria-expanded=true]::after { content:"收起" }
+.fold article { padding:20px; white-space:pre-wrap; max-height:55vh; overflow:auto;
+  background:linear-gradient(#40231212,transparent 16px); transform-origin:top }
+.fold footer { text-align:right; font-size:.85em }
+@media (prefers-reduced-motion:no-preference) {
+  .fold.motion article { animation:unfold .28s ease-out }
+  @keyframes unfold { from { transform:perspective(700px) rotateX(-82deg) } }
+}
+</style>
+</head>
+<body>
+<script>
+function mountComponent(root, initialProps) {
+  const card = document.createElement('section')
+  const button = document.createElement('button')
+  const body = document.createElement('article')
+  const message = document.createElement('div')
+  const signature = document.createElement('footer')
+  body.append(message, signature)
+  card.append(button, body)
+  let props, open
+  function show(value) {
+    open = value
+    button.setAttribute('aria-expanded', String(open))
+    body.hidden = !open
+  }
+  function toggle() {
+    show(!open)
+    props.onStateChange?.({ open })
+  }
+  button.onclick = toggle
+  button.onkeydown = e => { if (open && e.key === 'Escape') toggle() }
+  function update(next) {
+    props = next
+    if (props.plain) {
+      root.textContent = props.fields.join(' · ')
+      return
+    }
+    card.className = 'fold ' + (['mint','薄荷纸'].includes(props.skin?.preset) ? 'mint' : 'linen') + (props.reducedMotion ? '' : ' motion')
+    button.textContent = props.fields[0]
+    message.textContent = props.fields[1]
+    signature.textContent = props.fields[2] || ''
+    show(!!props.state?.open)
+    if (card.parentNode !== root) root.replaceChildren(card)
+  }
+  update(initialProps)
+  return { update, dispose() {
+    button.onclick = button.onkeydown = null
+    root.replaceChildren()
+  } }
+}
+window.mountComponent = mountComponent
+if (!window.__PAPER_HOST_BRIDGE__) {
+  const spec = JSON.parse(document.getElementById('paper-theater-widget').textContent)
+  const root = document.createElement('main')
+  const select = document.createElement('select')
+  select.setAttribute('aria-label', '材质')
+  for (const skin of spec.skinPresets) select.add(new Option(skin.label, skin.key))
+  document.body.append(root, select)
+  document.body.style.cssText = 'background:#edece7;text-align:center;padding-top:6vh'
+  root.style.textAlign = 'left'
+  const props = { fields:spec.sample, skin:{ preset:spec.defaultSkin }, onStateChange(state) { props.state = state } }
+  const instance = mountComponent(root, props)
+  select.onchange = () => { props.skin.preset = select.value; instance.update(props) }
+}
+</script>
+</body>
+</html>

@@ -92,26 +92,11 @@ export const DEFAULT_WIDGET_SPEC = Object.freeze({
   fieldNames: ['地点', '方位读数', '备注线索'],
   minFields: 2,
   sample: ['雾港旧码头', '北偏东 32°', '指针在灯塔方向微微颤动'],
-  skinPresets: [
-    { key: 'aged-brass', label: '古旧黄铜' },
-    { key: 'brushed-silver', label: '拉丝冷银' },
-    { key: 'matte-iron', label: '哑光黑铁' },
-    { key: 'celadon-jade', label: '温润青玉' },
-    { key: 'modern-matte-black', label: '现代哑黑' }
-  ],
-  defaultSkin: 'aged-brass',
-  defaultEmblem: 'compass',
-  labels: {
-    header: '航海仪器',
-    stamp: '已校准',
-    seal: '',
-    subtitle: 'NO.'
-  },
-  textureSlots: [
-    { key: 'body', label: '主体表面纹理', description: '正视黄铜外壳，细密拉丝沿边缘分布，中央为表盘留空' },
-    { key: 'face', label: '正面盘面底图', description: '正视圆形表盘，外缘细刻度，中央与下部留白供指针和读数叠加' },
-    { key: 'emblem', label: '徽章印记', description: '独立金属纹章，轮廓完整，边缘清晰，中央留白' }
-  ],
+  skinPresets: [],
+  defaultSkin: '',
+  defaultEmblem: 'none',
+  labels: {},
+  textureSlots: [],
   sampleTheme: '雾港夜航',
   extraRequirements: ''
 })
@@ -148,7 +133,7 @@ function cleanFieldText(v, maxLen = 240) {
 
 function safeKey(raw, fallback = 'slot') {
   const s = String(raw ?? '').trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32)
-  return s || fallback
+  return !s || ['__proto__', 'constructor', 'prototype'].includes(s) ? fallback : s
 }
 
 export function normalizeSkinPresets(raw) {
@@ -179,7 +164,7 @@ export function normalizeSkinPresets(raw) {
     if (aliases.length) item.aliases = aliases
     out.push(item)
   }
-  return out.length ? out : DEFAULT_WIDGET_SPEC.skinPresets.map(p => ({ ...p }))
+  return out
 }
 
 export function normalizeTextureSlots(raw) {
@@ -236,7 +221,7 @@ export function normalizeWidgetSpec(raw = {}) {
   const fieldNamesRaw = Array.isArray(src.fieldNames) ? src.fieldNames : DEFAULT_WIDGET_SPEC.fieldNames
   const fieldNames = fieldNamesRaw.map(f => cleanFieldText(f, 24)).filter(Boolean).slice(0, 6)
   const finalFields = fieldNames.length ? fieldNames : [...DEFAULT_WIDGET_SPEC.fieldNames]
-  const minFields = Math.max(1, Math.min(finalFields.length, Number.isInteger(src.minFields) ? src.minFields : (Number(src.minFields) || Math.min(2, finalFields.length))))
+  const minFields = Math.max(1, Math.min(finalFields.length, Math.trunc(Number(src.minFields) || Math.min(2, finalFields.length))))
   const sampleRaw = Array.isArray(src.sample) ? src.sample : []
   const sample = finalFields.map((name, idx) => {
     const val = cleanFieldText(sampleRaw[idx], 240)
@@ -247,11 +232,14 @@ export function normalizeWidgetSpec(raw = {}) {
   // 去掉末尾空可选值（保留必填位）
   while (sample.length > minFields && !sample[sample.length - 1]) sample.pop()
 
+  // 位置字段不能跳位。后面仍有示例时为中间空位补上对应字段名。
+  sample.forEach((value, i) => { if (!value) sample[i] = finalFields[i] })
+
   const skinPresets = normalizeSkinPresets(src.skinPresets)
   const rawDefaultSkin = singleLine(src.defaultSkin, 32)
   const defaultSkin = skinPresets.some(p => p.key === rawDefaultSkin)
     ? rawDefaultSkin
-    : (skinPresets.find(p => p.label === rawDefaultSkin)?.key || skinPresets[0].key)
+    : (skinPresets.find(p => p.label === rawDefaultSkin)?.key || skinPresets[0]?.key || '')
 
   const rawEmblem = singleLine(src.defaultEmblem, 24)
   const defaultEmblem = Object.hasOwn(WIDGET_EMBLEM_PRESETS, rawEmblem) ? rawEmblem : 'none'
@@ -281,6 +269,118 @@ export function normalizeWidgetSpec(raw = {}) {
   }
 }
 
+// 单文件交换只携带可移植配置。库 ID、版本、上传内容和媒体引用均由本地管理。
+function portableWidgetSpec(raw) {
+  const { id, textureSlots, ...spec } = normalizeWidgetSpec(raw)
+  return { ...spec, textureSlots: textureSlots.map(({ key, label, description }) => ({ key, label, description })) }
+}
+
+function appearanceInstructions(spec) {
+  const lines = [
+    '围绕道具的用途和核心动作设计一种完整、可信的外观。用结构、比例、光影和磨损表现实物质感。宿主接口的可选字段不代表需要画出对应元素。',
+    '仅实现清单明确配置的外观功能。不要自行添加徽章、印章、封条、装饰库或材质选择器。未启用的功能在道具本体、演示控件、标记示例和提示文案中都不出现。'
+  ]
+  if (spec.skinPresets.length > 1) lines.push('按 skin.preset 支持清单中的多套外观，匹配键名和中文名。仅在独立预览提供切换，未知值回退到默认外观。')
+  else lines.push('使用固定外观，不提供换肤选项。')
+  if (spec.defaultEmblem !== 'none') lines.push('仅在符合器物结构的位置绘制清单指定的 ' + WIDGET_EMBLEM_PRESETS[spec.defaultEmblem] + '，skin.emblem 为 none 时隐藏，不扩展成图标库。')
+  if (Object.keys(spec.labels).length) lines.push('仅渲染清单声明的 skin.labels 标签，留空时隐藏。')
+  if (spec.textureSlots.length) lines.push('仅为清单中的纹理槽位读取 props.textures，独立预览可替换、清除相应图片。缺图时保留完整外观。')
+  return lines.join('\n')
+}
+
+function widgetImportInstructions(spec) {
+  const manifest = JSON.stringify({ version: 1, ...portableWidgetSpec(spec) }, null, 2).replace(/</g, '\\u003c')
+  return `## 直接导入纸上剧场（必需）
+
+${appearanceInstructions(spec)}
+
+同一份 UTF-8 HTML 要能离线双击预览，也能从「导入素材」直接注册为原生互动道具。请把下面整个数据块原样放入 <head> 一次，替换旧清单。它是严格 JSON，不加注释、尾逗号或占位符，不写入本地 ID、上传图片或路径。
+
+<script type="application/json" id="paper-theater-widget">
+${manifest}
+</script>
+
+- 独立预览从该节点的 textContent 解析默认数据。字段顺序、必填数量、示例、材质键和纹理键均以清单为准。正文完全以宿主传入的 props 为准，不用示例补齐剧情。
+- 用内联经典脚本同步导出 window.mountComponent = mountComponent，返回 { update, dispose }。只有 if (!window.__PAPER_HOST_BRIDGE__) 分支内可以创建预览外框、控件和示例实例。组件仅操作 root 内的节点，样式限定在组件内，正文不依赖演示 DOM、网络、存储或父页面。
+- 交付前检查清单可被 JSON.parse 读取、桥接模式无重复挂载、替换 fields 后文字更新、dispose 后可重挂。未实际运行的测试不要声称已通过。`
+}
+
+// 顺序扫描内联脚本，遇到未闭合的标签即停止，避免对长文件反复回溯。
+function* widgetScripts(source) {
+  const open = /<!--|<script\b([^<>]*)>/gi
+  const close = /<\/script\s*>/gi
+  let match
+  while ((match = open.exec(source))) {
+    if (match[0] === '<!--') {
+      const end = source.indexOf('-->', open.lastIndex)
+      if (end < 0) break
+      open.lastIndex = end + 3
+      continue
+    }
+    close.lastIndex = open.lastIndex
+    const end = close.exec(source)
+    if (!end) break
+    yield { attrs: match[1], body: source.slice(open.lastIndex, end.index) }
+    open.lastIndex = close.lastIndex
+  }
+}
+
+// 只读取数据节点，绝不在导入进程执行文件内的脚本。旧版无清单文件仍可由工坊手动配置。
+export function readWidgetManifest(html) {
+  const start = /<head\b[^>]*>/i.exec(html)
+  if (!start) return null
+  const content = html.slice(start.index + start[0].length)
+  const end = content.search(/<\/head\s*>/i)
+  if (end < 0) return null
+  const blocks = [...widgetScripts(content.slice(0, end))]
+    .filter(({ attrs }) => /\sid\s*=\s*["']paper-theater-widget["']/i.test(attrs))
+  if (!blocks.length) return null
+  if (blocks.length !== 1 || !/\stype\s*=\s*["']application\/json["']/i.test(blocks[0].attrs)) {
+    throw new Error('须有且仅有一个 application/json 格式的 paper-theater-widget 清单')
+  }
+  let data
+  try { data = JSON.parse(blocks[0].body) } catch { throw new Error('道具清单 JSON 格式错误') }
+  if (data?.version !== 1) throw new Error('不支持的道具清单版本，请使用 version 1')
+  const valid = (v, max) => typeof v === 'string' && v.length > 0 && v.length <= max &&
+    v === v.trim() && !/[【】｜|\r\n]/.test(v)
+  const { fieldNames, sample, minFields, aliases = [], skinPresets = [], textureSlots = [] } = data
+  if (!valid(data.name, 48) || !valid(data.trigger, 24) || !Array.isArray(aliases) || !aliases.every(a => valid(a, 24))) {
+    throw new Error('道具清单的名称、触发词或别名无效')
+  }
+  if (!Array.isArray(fieldNames) || !fieldNames.length || fieldNames.length > 6 || !fieldNames.every(f => valid(f, 24)) ||
+      !Number.isInteger(minFields) || minFields < 1 || minFields > fieldNames.length ||
+      !Array.isArray(sample) || sample.length < minFields || sample.length > fieldNames.length || !sample.every(s => valid(s, 240))) {
+    throw new Error('道具清单须有 1～6 个合法字段，示例数量须在必填数与字段总数之间')
+  }
+  for (const [list, max] of [[skinPresets, 12], [textureSlots, 6]]) {
+    if (!Array.isArray(list) || list.length > max || !list.every(item =>
+      typeof item?.key === 'string' && /^[a-z0-9_-]{1,32}$/.test(item.key) &&
+      !['__proto__', 'constructor', 'prototype'].includes(item.key) && typeof item.label === 'string' && item.label.trim()
+    ) || new Set(list.map(item => item.key)).size !== list.length) throw new Error('道具清单的材质或纹理槽位无效，请检查键名、重复项和标签')
+  }
+  if (data.defaultSkin && !skinPresets.some(p => p.key === data.defaultSkin)) {
+    throw new Error('道具清单的默认材质键无效')
+  }
+  return portableWidgetSpec({ ...data, textureSlots })
+}
+
+export function inspectWidgetHtml(html) {
+  if (html.length > MAX_WIDGET_HTML_BYTES) throw new Error('道具 HTML 超过 1 MiB 上限')
+  const spec = readWidgetManifest(html)
+  if (!spec) throw new Error('缺少 <head> 中的 paper-theater-widget 道具清单。旧版 HTML 请在小组件设计工坊导入并补全组件设置。')
+  const audit = auditWidgetHtml(html)
+  const error = audit.checks.find(c => c.level === 'error' && !c.ok)
+  if (error) throw new Error(error.message)
+  const scripts = [...widgetScripts(html)]
+    .filter(({ attrs }) => !/\ssrc\s*=/i.test(attrs) &&
+      (!/\stype\s*=/i.test(attrs) || /\stype\s*=\s*["'](?:text|application)\/javascript["']/i.test(attrs)))
+    .map(({ body }) => body).join('\n')
+  if (!/window\.mountComponent\s*=(?!=)/.test(scripts) || !/window\.__PAPER_HOST_BRIDGE__/.test(scripts)) {
+    throw new Error('HTML 须导出 window.mountComponent 并判断 window.__PAPER_HOST_BRIDGE__')
+  }
+  return { ...spec, html }
+}
+
 const drawingGuidance = `根据用户想要的外观、动作和已有素材，逐个部件判断用生图、程序绘制还是直接复用。可以全用程序，也可以混合制作。考虑哪些细节值得保留、哪些位置必须精确、哪些内容会变化。例如浮雕表盖可以用整张透明图，由程序控制翻转。刻度、指针和可改文字可由程序精确绘制或排版。`
 
 const performanceRequirements = `### 部件绘制与适配
@@ -290,7 +390,7 @@ ${drawingGuidance}
 
 ### 性能与集成（硬性要求）
 
-保留物理骨架、表面材质、任意剧情文字三层解耦，精美实物质感、4～5 套材质、可选纹理、五态、离线单 HTML 和现有宿主接口。示例仅作数据。先在 HTML 注释中写出初始化、静止、动画、拖拽、离屏各阶段的工作、触发条件、像素与耗时预算、缓存失效和释放时机。
+保留物理骨架、表面材质、任意剧情文字三层解耦，精美实物质感、五态、离线单 HTML 和现有宿主接口。示例仅作数据。在文件内部用简短注释说明像素预算、缓存失效和释放时机。
 
 1. **制作期预制固定美术，运行时只排字和互动。** 用压缩的无字底图、透明部件或静态矢量图交付纸纤维、磨损、雕花和固定阴影。裁掉多余透明边并记回原位置，共用相同素材。保留原始精度、细线、透明边缘和物理细节。首次打开、滚动回看、换字和首次互动都禁止现场生成固定美术，包括放进 Worker 延后生成。只解码当前状态所需素材。
    - 比较无损 WebP 和 PNG，对不透明连续色调图再试高质量 WebP 或 JPEG。检查明暗背景上的细线、齿孔、透明边和拖拽中间帧，选通过画质检查且字节最少的版本。单文件 HTML 上限 1 MiB，单张上传图上限 8 MiB。大图放在纹理槽位，避免按皮肤或实例重复内嵌。
@@ -298,16 +398,12 @@ ${drawingGuidance}
 2. **沿用 window.mountComponent(root, props)，返回 update(nextProps) 与 dispose()。** 宿主提供可选 props.frames，读取 frames.visible，用 frames.onVisibility(fn) 订阅变化并保存其返回的退订函数。仅有真实变化时用 frames.requestAnimationFrame(fn) 排一帧，用 frames.cancelAnimationFrame(id) 撤销。每实例最多一个待绘回调。旧宿主和独立 Demo 缺少此能力时用轻量共享适配器。离屏、后台或折叠即取消动画和排队，保存逻辑状态，恢复只画当前状态。静止时无持续 RAF、计时器或绘制，时钟只在可见且读数变化时低频更新。禁止自建永久循环、每卡 Worker 或成批观察器。
 3. **分开缓存底图和排版。** 固定图按素材版本和尺寸档共享，不含剧情字段。文字按所属部件、内容、字体和排版宽度缓存，实例状态独立。update 仅重做变更部分。按宿主提供的 frames.maxPixels（若有，为单层建议上限）、DPR 和面积分档，ResizeObserver 合并通知，避免一像素抖动触发重制。另设总像素和字节预算，引用计数或 LRU 淘汰闲置项。RGBA 每像素 4 字节只是下限，计入中间板、双缓冲、ImageBitmap 和 GPU 副本。优先保障文字、当前操作和最终画面。禁止复制全图库或同时解码所有皮肤。
 4. **阅读时直接显示当前状态的成图和可选中文字。** 首次操作需要变形时才合成相关部件。滚动和换肤保留可用画面，缺图时用内置静态样式保留文字与操作。缩略图和互动首帧共用相同数据与失效规则。尺寸、状态、主题、纹理或版本变化时取消或丢弃过期结果。手势开始只读一次布局，pointermove 仅记录最新输入并请求帧，合并同帧事件，优先当前触点，非热区允许阅读滚动。完成后才调用 onStateChange。plain 只输出可复制文字，零画布。dispose 取消帧、计时器、后台任务，解除监听和观察，关闭位图并释放缓冲。
-5. **交付可复测的诊断入口。** 独立 Demo 默认 390px，另测 320/680px。真实宿主用至少 40 张混合卡，含多种物理形态、排版和新组件。同设备、DPR、降速、轨迹和数量至少跑三轮，测冷启动、首次显示、解码、桌面内层滚动区快速下拉再回顶、触控拖拽、反复挂卸、快速换肤、纹理失败、reducedMotion 和 plain。用两组不同剧情验证底图复用和排字更新。报告固定美术生成次数（应为零）、可见完整率、滚动与拖拽的 P50/P95 帧间隔和 FPS、超过 50ms 的长任务、常驻画布数与像素、内存、离屏及静止 RAF 和 Worker 任务数。核对文字、状态、触摸、缩略图和释放。以 60 FPS、P95 接近 16.7ms 为目标，区分真机和模拟，未测项明确标注，未达标定位瓶颈并复测。不得隐藏可见卡片、缩短交互或简化基准。`
+5. **验证重点。** 独立 Demo 默认 390px，另测 320/680px。用两组不同剧情检查底图复用、文字换行与揭示时机，再测触控、减少动效和纯文本，仅对已启用的功能测试换肤和缺图回退。能访问真实宿主时用 40 张混合卡测试滚动、拖拽和重复挂卸，检查帧耗时、内存和离屏资源释放。测试结果仅写入 HTML 注释。`
 
 export function buildWidgetDesignPrompt(rawSpec) {
   const spec = normalizeWidgetSpec(rawSpec)
   const fieldSyntaxCols = spec.fieldNames.map((n, i) => i >= spec.minFields ? `${n}(可选)` : n)
   const syntaxLine = `【${[spec.trigger, ...fieldSyntaxCols].join('｜')}】`
-  const skinSummary = spec.skinPresets.map(p => `${p.label}（\`${p.key}\`）`).join(' / ')
-  const slotSummary = spec.textureSlots.length
-    ? spec.textureSlots.map(s => `\`${s.key}\`（${s.label}${s.description ? '：' + s.description : ''}）`).join('、')
-    : '无外部纹理槽位，使用内置静态素材'
   const extraBlock = spec.extraRequirements
     ? `\n- **补充要求**：${spec.extraRequirements}`
     : ''
@@ -316,13 +412,13 @@ export function buildWidgetDesignPrompt(rawSpec) {
 
 你是一名资深前端图形与交互工程师，正在为「DSH Tavern · 纸上剧场」设计一款**通用物理互动道具组件**的独立单文件 Demo HTML。
 
+${widgetImportInstructions(spec)}
+
 ## 本次要制作的组件需求
 
 - **组件类型与物理形态**：${spec.morph}
 - **核心物理交互**：${spec.interaction}
 - **LLM 触发字段（位置字段）**：\`${syntaxLine}\`（触发词：\`${spec.trigger}\`，默认示例：\`【${[spec.trigger, ...spec.sample].join('｜')}】\`）
-- **适用材质预设（${spec.skinPresets.length} 套贴合本道具的风格）**：${skinSummary}
-- **表面纹理槽位（${spec.textureSlots.length} 个平面图槽位）**：${slotSummary}
 - **默认示例题材（仅用于默认预览数据，绝不写死在组件代码中）**：${spec.sampleTheme}${extraBlock}
 
 ---
@@ -339,25 +435,15 @@ export function buildWidgetDesignPrompt(rawSpec) {
 - 支持**完整五态**：初始态、拖拽/操作中、完成态、已读重开态、纯文本/减少动效降级态。
 - 交互同时支持 **鼠标/触控拖拽、点击快捷触发、键盘操作（\`Enter\`/\`Space\`/方向键/\`Escape\` 复原）**，并提供语义化 ARIA 标签。
 
-### 2. 统一表面材质与纹理层（\`SurfaceSkin\`，供 LLM 生成时实时换皮）
+### 2. 道具外观与内容
 
-组件必须接受统一的 \`skin\` 对象，并同时支持**预制材质切换**与**外部平面纹理覆盖**：
-
-- **内置材质预设（\`skin.preset\`）**：必须实现上述全部 ${spec.skinPresets.length} 套材质预设（离线可用，允许复用内置静态矢量图和纹理），支持中文名与英文键名匹配，未命中时优雅回退到最接近预设。
-  - 每套材质保留真实纹理与光影差异。固定纤维、拉丝、缝线等随素材交付，随视角变化的高光和投影由互动层控制。
-- **通用内置矢量徽章/印记库**（通过 \`skin.emblem\` 切换，默认自适应或设为 \`none\`）：
-  \`compass\`（罗盘）、\`star\`（星芒）、\`anchor\`（海锚）、\`wing\`（羽翼）、\`crown\`（皇冠）、\`seal\`（圆章）、\`gear\`（齿轮/几何）、\`crest\`（纹章）、\`none\`（无）。
-- **可由 LLM 动态覆写的器物文字标签**（全部走 \`skin.labels\`，有通用中性默认值，绝不硬编码特定故事名词）：
-  如 \`header\`（机构/发行方/抬头）、\`stamp\`（印章/状态字样）、\`seal\`（封条/警示文字）、\`subtitle\`（编号前缀/副标）等。
-- **标准平面纹理槽位（\`textures\`）**：
-  - 允许传入任意干净的平面图片（\`HTMLImageElement\` / \`ImageBitmap\` / Data URL / Blob URL）覆盖槽位：${slotSummary}。
-  - 以部件的原图坐标约定排字框、对齐方式、遮挡顺序与变形锚点。把 fields 和 skin.labels 排在无字底图与前景印记之间，文字跟随所属部件裁切、撕裂、弯折。换字只重排受影响区域。缺图时回退到内置静态样式。
+- 先确定这个物件如何使用、哪些部件可以移动、文字何时可见。把字排在所属部件上，跟随其遮挡、裁切、撕裂或弯折。
+- 固定外观与剧情文字分开。换字只重排受影响区域，不为装饰增加额外操作。
 
 ### 3. 剧情字段与动态排版层（适配 LLM 任意输出）
 
 - **兼容纸上剧场行内语法**：演示页需内置极简解析器，支持从单行文本解析：
-  \`【${spec.trigger}｜${spec.fieldNames.join('｜')}｜风格=…｜抬头=…｜印章=…｜封条=…｜徽章=…】\`
-  （尾部 \`键=值\` 全部可选且顺序无关，未写时沿用默认材质；也支持半角 \`|\`；未命中预设表但传入合法风格关键词时优雅回退到最接近预设）。
+  \`${syntaxLine}\`，也支持半角 \`|\`。仅解析道具实际支持的可选属性。
 - **禁止硬编码字库或固定换行**：
   - 严禁手写矢量笔画表拼汉字（换字必缺字）。
   - 严禁依赖手工断行符或固定字数排版。
@@ -376,13 +462,10 @@ export function buildWidgetDesignPrompt(rawSpec) {
      \`\`\`ts
      {
        fields: string[],
-       skin: {
-         preset?: string,                // 当前组件支持的材质预设名（支持中文别名或英文键）
-         emblem?: string,                // 徽章标识或 'none'
-         labels?: Record<string, string> // header / stamp / seal / subtitle 等
-       },
+       skin?: { preset?: string, emblem?: string, labels?: Record<string, string> }, // 仅按清单使用
        textures?: Record<string, string | HTMLImageElement | null>,
        state?: Record<string, any>,
+       frames?: { visible: boolean, maxPixels?: number, onVisibility(fn): () => void, requestAnimationFrame(fn): number, cancelAnimationFrame(id): void },
        mode?: 'book' | 'quiet' | 'stream',
        dark?: boolean,
        reducedMotion?: boolean,
@@ -406,24 +489,20 @@ ${performanceRequirements}
 
 在组件下方提供一个简洁的**测试控制台**（明确注释为“仅独立预览使用，不属组件本体”）：
 
-1. **模拟 LLM 标记输入框**：可直接编辑 \`${syntaxLine}\`（带可选 \`风格=\`/\`抬头=\` 等）实时驱动组件重绘，并提供 3 个不同题材/材质的一键切换示例。
-2. **快捷材质与徽章切换**：一键切换本组件的全部内置材质预设与矢量徽章。
-3. **表面纹理槽位上传**：为每个纹理槽位提供 \`<input type="file" accept="image/*">\` 上传按钮与“清除并恢复内置素材”按钮，验证任意平面图叠加材质高光/磨损/形变后的贴合效果。
-4. **环境与降级开关**：切换 390px 手机窄屏 / 宽屏、明暗主题（书卷/夜读/连读）、减少动效（\`reducedMotion\`）、纯文本模式（\`plain\`），以及一键重置状态。
+1. **模拟 LLM 标记输入框**：直接编辑 \`${syntaxLine}\` 驱动组件，提供两组不同剧情来验证换字。仅说明当前道具能用的字段。
+2. **按需显示控件**：遵循上方清单，省略所有未配置的选项和空分区。
+3. **环境与降级开关**：切换 390px 手机窄屏 / 宽屏、明暗主题（书卷/夜读/连读）、减少动效（\`reducedMotion\`）、纯文本模式（\`plain\`），以及一键重置状态。
 
 ---
 
 ## 四、输出要求
 
-- 直接输出完整可运行的单个 \`.html\` 代码（放在 \`\`\`html 代码块中，不省略实现、不用 \`// ...\` 占位）。
-- 代码注释使用简体中文，模块化分节（预制素材与皮肤 → 动态排版 → 按需合成 → 物理交互引擎 → \`mountComponent\` 导出 → 独立预览沙盒）。
-- 代码后简要列出：支持的字段语法、内置材质预设清单、暴露的纹理槽位、以及可触发的状态变更事件。`
+- 只交付一个完整的 .html 文件，首行为 <!doctype html>，末行为 </html>。若只能输出文本，直接给原始 HTML，不用 Markdown 围栏、前后说明或省略号占位。
+- 实现与测试说明使用简体中文注释放在文件内部。确保完整文件不超过 1 MiB，优先保证清单、组件本体与桥接接口完整。`
 }
 
 export function buildWidgetIteratePrompt(rawSpec, currentHtml, instruction) {
   const spec = normalizeWidgetSpec(rawSpec)
-  const skinSummary = spec.skinPresets.map(p => `${p.label}(${p.key})`).join('、')
-  const slotSummary = spec.textureSlots.map(s => `${s.key}(${s.label}${s.description ? '，' + s.description : ''})`).join('、') || '无'
   return `你正在迭代优化「DSH Tavern · 纸上剧场」的自定义物理互动小组件 Demo HTML。
 
 ## 当前组件规范摘要
@@ -431,17 +510,17 @@ export function buildWidgetIteratePrompt(rawSpec, currentHtml, instruction) {
 - 物理形态：${spec.morph}
 - 核心交互：${spec.interaction}
 - 字段：${spec.fieldNames.join('｜')}（最少 ${spec.minFields} 个）
-- 材质预设：${skinSummary}
-- 纹理槽位：${slotSummary}
 
 ## 本次修改要求
 ${String(instruction || '').trim()}
 
+${widgetImportInstructions(spec)}
+
 ## 硬约束（务必保留）
 1. 零外部依赖，单文件可离线运行，严禁任何外部 CDN/字体链接。
 2. 保留 \`window.mountComponent = mountComponent\` 导出及 \`if (!window.__PAPER_HOST_BRIDGE__)\` 判断（桥接模式下不渲染独立控制台）。
-3. 保留完整 \`onStateChange\`、\`reducedMotion\`、\`plain\`、\`ResizeObserver\` 与 \`textures\` 支持，禁止在组件本体内读写 \`localStorage\`。
-4. 直接输出修改后的完整 \`.html\` 文件（放在 \`\`\`html 代码块中，禁止省略或使用 \`// ...\` 占位）。
+3. 保留完整 \`onStateChange\`、\`reducedMotion\`、\`plain\`、\`ResizeObserver\` 支持，已配置纹理时保留 \`textures\`，禁止在组件本体内读写 \`localStorage\`。
+4. 只交付修改后的完整原始 HTML，从 <!doctype html> 到 </html>，不加 Markdown 围栏或文件外说明，不省略实现。
 
 ${performanceRequirements}
 
@@ -452,16 +531,14 @@ ${String(currentHtml || '')}
 }
 
 export function buildWidgetSpecAssistPrompt(idea) {
-  const familyList = MATERIAL_FAMILIES.map(f => `${f.label}：${f.presets.map(p => `${p.label}(${p.key})`).join('/')}`).join('\n')
   return `你是「DSH Tavern · 纸上剧场」的小组件策划助手。请根据用户的一句话想法，补全一份适合生成通用物理互动道具组件的 JSON 需求配置。
 
 严禁将具体人名、地名、机构名硬编码为组件通用名或标签（只可放在 sample 和 sampleTheme 预览示例里）。
-材质预设请按道具物理形态从以下材质族选取或自行设计 4~5 套贴合的预设（格式为 {"key":"英文短横线键","label":"中文名"}）：
-${familyList}
+默认设计一种符合用途的固定外观。仅在用户明确要求切换外观时填写 skinPresets（每项包含 key 和 label）和 defaultSkin。仅在明确要求徽章时设置 defaultEmblem。不要自行添加印章、抬头、封条或通用装饰。
 
 ${drawingGuidance}
 只为需要生成或替换的底图和部件分配 textureSlots，最多 6 个。每个 description 描述一张预制无字素材，包含构图、固定细节、留白和边缘要求。可改文字由 fields 和 labels 提供。
-可用徽章键：${Object.keys(WIDGET_EMBLEM_PRESETS).join(', ')}
+未指定可替换素材时 textureSlots 留空。description 需说明排字留白位置。
 
 请只输出严格合法的 JSON 对象（不要附加解释文字），字段结构如下：
 {
@@ -472,20 +549,11 @@ ${drawingGuidance}
   "fieldNames": ["字段1", "字段2", "字段3"],
   "minFields": 2,
   "sample": ["示例1", "示例2", "示例3"],
-  "skinPresets": [
-    { "key": "preset-key", "label": "预设中文名" }
-  ],
-  "defaultSkin": "第一个预设的 key",
-  "defaultEmblem": "徽章键或 none",
-  "labels": {
-    "header": "中性抬头",
-    "stamp": "中性印章字样",
-    "seal": "",
-    "subtitle": "NO."
-  },
-  "textureSlots": [
-    { "key": "body", "label": "主体无字底图", "description": "画幅比例、材质、固定装饰和排字留白位置，不含示例文字" }
-  ],
+  "skinPresets": [],
+  "defaultSkin": "",
+  "defaultEmblem": "none",
+  "labels": {},
+  "textureSlots": [],
   "sampleTheme": "默认示例题材",
   "note": "给剧情模型的一行使用说明"
 }

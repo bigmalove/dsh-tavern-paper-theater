@@ -81,3 +81,42 @@ test('哈利波特道具在正文沙盒中绘制和交互', async t => {
     })
   }
 })
+
+test('折笺 HTML 可独立运行，正文沙盒仅挂载道具且支持状态回传和换字', async t => {
+  const playwright = dependency('playwright')
+  if (!playwright) return t.skip('浏览器测试需要安装 Playwright 和 Chromium')
+  const { chromium } = local(playwright)
+  const { build } = local(dependency('esbuild'))
+  const { outputFiles } = await build({
+    entryPoints: [local.resolve('../src/client/paper/props/widget-sandbox.js')],
+    bundle: true, write: false, globalName: 'sandbox'
+  })
+  const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE })
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 320, height: 680 } })
+  page.setDefaultTimeout(5000)
+  const file = new URL('../examples/folded-note.html', import.meta.url)
+  await page.goto(file.href)
+  await page.getByRole('button').click()
+  await page.getByText('潮退后', { exact: false }).waitFor()
+  await page.getByRole('combobox').selectOption('mint')
+  await page.locator('.mint article').waitFor()
+
+  await page.goto('about:blank')
+  await page.addScriptTag({ content: outputFiles[0].text })
+  await page.evaluate(html => {
+    window.note = sandbox.mountWidgetSandbox(document.body, {
+      loadWidgetHtml: async () => html,
+      block: { item: { widgetId: 'test' }, fields: ['请启', '正文留言'] },
+      progress: { set: v => { window.saved = v }, get: () => window.saved }
+    })
+  }, await readFile(file, 'utf8'))
+  const frame = page.frameLocator('iframe')
+  await frame.getByRole('button', { name: /请启/ }).click()
+  await frame.getByText('正文留言').waitFor()
+  await page.waitForFunction(() => window.saved && JSON.parse(window.saved).open)
+  if (await frame.locator('select').count()) throw new Error('正文中出现独立演示控件')
+  await page.evaluate(() => window.note.update({ block: { item: { widgetId: 'test' }, fields: ['请启', '第二封'] } }))
+  await frame.getByText('第二封').waitFor()
+  await page.evaluate(() => window.note.dispose())
+})

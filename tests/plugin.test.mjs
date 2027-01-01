@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { compileReading, marker, splitReading } from '../src/shared/contract.js'
 import { openZip } from '../src/shared/zip.js'
-import { buildWidgetTexturePrompt } from '../src/shared/widget-prompt.js'
+import { buildWidgetTexturePrompt, buildWidgetDesignPrompt, inspectWidgetHtml } from '../src/shared/widget-prompt.js'
 import { buildAll, installLocal, packZip } from '../build.mjs'
 import { callHost } from '../src/client/transport.js'
 import { createTransport } from '../src/server/transport.js'
@@ -203,4 +203,31 @@ test('构建、打 ZIP 并从独立安装目录运行纸上剧场：保存、重
   assert.deepEqual(imported.items.filter(i => marks.some(m => m.id === i.id)).map(i => i.ornament), marks.map(i => i.ornament))
   assert.equal(view.layoutStyle, changes.layoutStyle)
   assert.ok(!(await rpc('read', {}, 'b')).groups.some(g => g.id === groupId))
+
+  // 用提示词的数据块替换独立 Demo 的清单，再走插件实际的预览、安装和正文解析。
+  const demo = await readFile(new URL('../examples/folded-note.html', import.meta.url), 'utf8')
+  const spec = inspectWidgetHtml(demo)
+  const manifest = buildWidgetDesignPrompt(spec).match(/<script type="application\/json"[\s\S]*?<\/script>/)[0]
+  const html = demo.replace(/<script type="application\/json"[\s\S]*?<\/script>/, manifest)
+  const inspect = async () => (await callHost(tavern, 'paper-theater:pack-inspect', {
+    sessionId: 'a', filename: 'note.HTM', base64: Buffer.from(html).toString('base64')
+  })).preview
+  const proposed = await inspect()
+  assert.equal(proposed.kind, 'widget')
+  assert.ok(!JSON.stringify(proposed).includes('mountComponent'))
+  assert.ok(!(await rpc('widgetList')).widgets.some(w => w.trigger === spec.trigger))
+  const installed = await rpc('applyImport', { card, importId: proposed.importId })
+  await assert.rejects(rpc('applyImport', { card, importId: proposed.importId }), /过期/)
+  const [note] = splitReading('【折纸条｜请启｜平安抵达｜风格=薄荷纸】', compileReading(installed.view))
+  assert.equal(note.item.widgetId, installed.widgetId)
+  assert.equal(note.props.skin, 'mint')
+  assert.deepEqual(note.fields, ['请启', '平安抵达'])
+  assert.equal((await rpc('widgetRuntimeHtml', { id: installed.widgetId })).html, html)
+  assert.ok(!(await rpc('read', {}, 'b')).selected.includes(note.item.key))
+  const duplicate = await inspect()
+  assert.equal(duplicate.conflicts.length, 2)
+  const second = await rpc('applyImport', { card, importId: duplicate.importId })
+  assert.notEqual(second.widgetId, installed.widgetId)
+  assert.equal(second.skippedConflicts.length, 1)
+  assert.ok(!second.view.selected.includes('studio/' + second.widgetId))
 })

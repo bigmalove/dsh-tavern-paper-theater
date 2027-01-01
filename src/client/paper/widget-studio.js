@@ -1,6 +1,8 @@
 // 纸上剧场轻量小组件设计管理页：对话新建、提示词复制、卡片工作台跳转、纹理槽位上传/DSHT生图、版本回退与双模式沙盒预览。
 import {
   MATERIAL_FAMILIES,
+  MAX_WIDGET_HTML_BYTES,
+  readWidgetManifest,
   WIDGET_EMBLEM_PRESETS,
   auditWidgetHtml,
   buildWidgetDesignPrompt,
@@ -12,7 +14,7 @@ import { mountWidgetSandbox } from './props/widget-sandbox.js'
 function newSpec(name = '新组件') {
   return normalizeWidgetSpec({
     name, interaction: '按组件设计互动', fieldNames: ['内容'], sample: ['示例内容'],
-    skinPresets: [{ key: 'default', label: '默认' }], sampleTheme: '通用', textureSlots: []
+    skinPresets: [], sampleTheme: '通用', textureSlots: []
   })
 }
 
@@ -465,10 +467,12 @@ export function createWidgetStudio({ React, rpc }) {
       ev.target.value = ''
       if (!file) return
       try {
+        if (file.size > MAX_WIDGET_HTML_BYTES) throw new Error('道具 HTML 须在 1 MiB 以内')
         const text = await file.text()
         if (!text.trim()) throw new Error('文件为空，请选择有内容的 HTML 文件')
-        if (creating) {
-          const next = newSpec(file.name.replace(/\.html?$/i, '') || '新组件')
+        const manifest = !selectedId && readWidgetManifest(text)
+        if (creating || manifest) {
+          const next = manifest || newSpec(file.name.replace(/\.html?$/i, '') || '新组件')
           setSpec(next)
           syncDefaultTestLine(next)
           setManual(true)
@@ -476,7 +480,7 @@ export function createWidgetStudio({ React, rpc }) {
         setError('')
         setHtml(text)
         setRightTab('host')
-        setStatus(`已导入 ${file.name}（点击「保存」写入全局小组件库）`)
+        setStatus(`已导入 ${file.name}${manifest ? ' 和道具配置' : selectedId ? '，沿用当前组件设置' : '，请核对组件设置'}（点击「保存」写入全局小组件库）`)
       } catch (err) {
         setError(err?.message || '读取 HTML 文件失败')
       }
@@ -637,41 +641,45 @@ export function createWidgetStudio({ React, rpc }) {
               })
             )
           ),
-          h('div', { className: 'pt-mgr-sec' }, '专属材质预设（一键套用材质族）'),
-          h('div', { className: 'pt-mgr-strip' },
-            MATERIAL_FAMILIES.map(f => h('button', {
-              key: f.id, type: 'button', className: 'pt-mgr-btn pt-mgr-btn-pill',
-              onClick: () => applyFamily(f.id)
-            }, f.label))
-          ),
-          (spec.skinPresets || []).map((preset, idx) => h('div', { key: idx, className: 'pt-studio-row2' },
-            h('input', {
-              type: 'text', className: 'pt-mgr-input', placeholder: 'key',
-              value: preset.key,
-              onChange: e => {
-                const next = spec.skinPresets.map((p, i) => i === idx ? { ...p, key: e.target.value } : p)
-                patchSpec({ skinPresets: next })
-              }
-            }),
-            h('input', {
-              type: 'text', className: 'pt-mgr-input', placeholder: '中文名',
-              value: preset.label,
-              onChange: e => {
-                const next = spec.skinPresets.map((p, i) => i === idx ? { ...p, label: e.target.value } : p)
-                patchSpec({ skinPresets: next })
-              }
-            })
-          )),
-          h('div', { className: 'pt-studio-row2' },
+          h('details', { className: 'pt-studio-appearance' },
+            h('summary', { className: 'pt-mgr-sec' }, '外观选项（可选）'),
+            h('div', { className: 'pt-mgr-strip' },
+              spec.skinPresets.length > 0 && h('button', {
+                type: 'button', className: 'pt-mgr-btn',
+                onClick: () => patchSpec({ skinPresets: [], defaultSkin: '' })
+              }, '恢复固定外观'),
+              MATERIAL_FAMILIES.map(f => h('button', {
+                key: f.id, type: 'button', className: 'pt-mgr-btn pt-mgr-btn-pill',
+                onClick: () => applyFamily(f.id)
+              }, f.label))
+            ),
+            (spec.skinPresets || []).map((preset, idx) => h('div', { key: idx, className: 'pt-studio-row2' },
+              h('input', {
+                type: 'text', className: 'pt-mgr-input', placeholder: 'key',
+                value: preset.key,
+                onChange: e => {
+                  const next = spec.skinPresets.map((p, i) => i === idx ? { ...p, key: e.target.value } : p)
+                  patchSpec({ skinPresets: next })
+                }
+              }),
+              h('input', {
+                type: 'text', className: 'pt-mgr-input', placeholder: '中文名',
+                value: preset.label,
+                onChange: e => {
+                  const next = spec.skinPresets.map((p, i) => i === idx ? { ...p, label: e.target.value } : p)
+                  patchSpec({ skinPresets: next })
+                }
+              })
+            )),
             h('label', { className: 'pt-studio-field' }, h('span', null, '默认徽章'),
               h('select', {
                 className: 'pt-mgr-select', value: spec.defaultEmblem || 'none',
                 onChange: e => patchSpec({ defaultEmblem: e.target.value })
-              }, Object.entries(WIDGET_EMBLEM_PRESETS).map(([k, label]) => h('option', { key: k, value: k }, label)))),
-            h('label', { className: 'pt-studio-field' }, h('span', null, '默认示例题材'),
-              h('input', { type: 'text', className: 'pt-mgr-input', value: spec.sampleTheme || '', onChange: e => patchSpec({ sampleTheme: e.target.value }) }))
+              }, Object.entries(WIDGET_EMBLEM_PRESETS).map(([k, label]) => h('option', { key: k, value: k }, label))))
           ),
-          h('div', { className: 'pt-mgr-sec' }, '表面纹理槽位'),
+          h('label', { className: 'pt-studio-field' }, h('span', null, '默认示例题材'),
+            h('input', { type: 'text', className: 'pt-mgr-input', value: spec.sampleTheme || '', onChange: e => patchSpec({ sampleTheme: e.target.value }) })),
+          spec.textureSlots.length > 0 && h('div', { className: 'pt-mgr-sec' }, '表面纹理槽位'),
           (spec.textureSlots || []).map((slot, idx) => h('div', { key: slot.key + '-' + idx, className: 'pt-studio-slot' },
             h('div', { className: 'pt-studio-slot-head' },
               h('strong', null, `${slot.label}（${slot.key}）`),

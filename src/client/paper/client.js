@@ -21,6 +21,7 @@ import { ornamentThumb } from './ornaments.js'
 import { LAYOUT_STYLES, isLayoutOrnament } from '../../shared/layout.js'
 import { magicLayoutScene } from '../../shared/magic-layout.js'
 import { createRenderer } from './render.js'
+import { MAX_WIDGET_HTML_BYTES } from '../../shared/widget-prompt.js'
 import { createWidgetStudio } from './widget-studio.js'
 
 const TEMPLATE_ORDER = [
@@ -643,6 +644,10 @@ export function createPaperWeb(deps) {
       const file = event.target.files?.[0]
       setImportInputKey(k => k + 1)
       if (!file) return
+      if (/\.html?$/i.test(file.name) && file.size > MAX_WIDGET_HTML_BYTES) {
+        setImportError('道具 HTML 须在 1 MiB 以内')
+        return
+      }
       if (file.size > 64 * 1024 * 1024) {
         setImportError('素材包须在 64 MiB 以内')
         return
@@ -702,7 +707,7 @@ export function createPaperWeb(deps) {
         }
         refresh(catalog.card)
         const skipped = Array.isArray(res?.skippedConflicts) ? res.skippedConflicts.length : 0
-        const modeLabel = res?.mode === 'update' ? '已更新素材包' : '已导入素材包'
+        const modeLabel = preview.kind === 'widget' ? '已导入 HTML 道具' : res?.mode === 'update' ? '已更新素材包' : '已导入素材包'
         setImportNotice(
           modeLabel + '：' + (preview.pack?.name || '') +
           (skipped ? '（已跳过 ' + skipped + ' 个触发词冲突组件）' : '')
@@ -1204,7 +1209,7 @@ export function createPaperWeb(deps) {
               ref: importInputRef,
               type: 'file',
               className: 'pt-mgr-file',
-              accept: '.dshpt,.zip,application/zip,application/octet-stream,.json',
+              accept: '.dshpt,.zip,application/zip,application/octet-stream,.json,.html,.htm,text/html',
               onChange: handlePickImportFile
             }),
             h('button', {
@@ -1212,7 +1217,7 @@ export function createPaperWeb(deps) {
               className: 'pt-mgr-btn pt-mgr-btn-pill',
               disabled: importBusy,
               onClick: () => importInputRef.current?.click()
-            }, importBusy ? '读取中…' : '导入素材包 (.dshpt)'),
+            }, importBusy ? '读取中…' : '导入素材 (.dshpt / HTML)'),
             h('button', {
               type: 'button',
               className: 'pt-mgr-btn pt-mgr-btn-pill',
@@ -1500,7 +1505,7 @@ export function createPaperWeb(deps) {
       const skinChoices = draft.template === 'widget'
         ? (previewItem.skinPresets || []).map(p => [p.key, p.label])
         : Object.entries(skinOptions(draft.template))
-      const showSkin = INTERACTIVE_TEMPLATES.includes(draft.template) && skinChoices.length > 0
+      const showSkin = INTERACTIVE_TEMPLATES.includes(draft.template) && skinChoices.length > (draft.template === 'widget' ? 1 : 0)
       const imageSectionTitle = draft.template === 'scene'
         ? '插画图片'
         : tarot
@@ -1585,7 +1590,7 @@ export function createPaperWeb(deps) {
               value: draft.skin || 'vintage-cream',
               onChange: e => patchDraft({ skin: e.target.value })
             }, skinChoices.map(([key, label]) => h('option', { key, value: key }, label))),
-            h('p', { className: 'pt-mgr-note' }, '模型生成时可随剧情自动切换材质、抬头、印章、封条与徽章，此处仅作为默认兜底。')
+            h('p', { className: 'pt-mgr-note' }, '未指定风格时使用此项。')
           ),
           showImage && h(React.Fragment, null,
             h('div', { className: 'pt-mgr-sec' }, imageSectionTitle),
@@ -1879,18 +1884,19 @@ export function createPaperWeb(deps) {
     function renderImport() {
       const preview = current.preview
       if (!preview) return renderHome()
+      const isWidget = preview.kind === 'widget'
       const pack = preview.pack || {}
       const stats = preview.stats || {}
       const conflicts = Array.isArray(preview.conflicts) ? preview.conflicts : []
       const warnings = Array.isArray(preview.warnings) ? preview.warnings : []
       const existing = preview.existingPack || null
       return h('div', { className: 'pt-mgr' },
-        renderBar('导入素材包'),
+        renderBar(isWidget ? '导入 HTML 道具' : '导入素材包'),
         h('div', { className: 'pt-mgr-body' },
           importError && h('p', { role: 'alert', className: 'pt-mgr-alert' }, importError),
           h('div', { className: 'pt-mgr-card' },
             h('strong', { className: 'pt-mgr-card-title' }, pack.name || pack.id || '纸上剧场素材包'),
-            h('p', { className: 'pt-mgr-sub' }, [
+            !isWidget && h('p', { className: 'pt-mgr-sub' }, [
               pack.version ? 'v' + pack.version : '',
               pack.author || '',
               pack.license || '',
@@ -1900,6 +1906,7 @@ export function createPaperWeb(deps) {
             preview.styles?.length > 0 && h('p', { className: 'pt-mgr-note' },
               '排版风格 · ' + preview.styles.map(id => LAYOUT_STYLES[id].name).join('、')),
             h('p', { className: 'pt-mgr-meta-line' },
+              isWidget ? [stats.skins > 1 && stats.skins + ' 套材质', stats.slots > 0 && stats.slots + ' 个纹理槽位', formatPackBytes(stats.bytes)].filter(Boolean).join(' · ') :
               (stats.items || 0) + ' 个组件 · ' +
               (stats.images || 0) + ' 张图片 · ' +
               (stats.animations || 0) + ' 个动效 · ' +
@@ -1940,12 +1947,14 @@ export function createPaperWeb(deps) {
             ))
           ),
           h('div', { className: 'pt-mgr-sec' }, '导入选项'),
-          h(SwitchRow, { label: '导入后绑定到当前人物卡', checked: importBind, onChange: setImportBind }),
-          importBind && h(SwitchRow, { label: '自动勾选无冲突组件', checked: importSelectNew, onChange: setImportSelectNew }),
+          !isWidget && h(SwitchRow, { label: '导入后绑定到当前人物卡', checked: importBind, onChange: setImportBind }),
+          importBind && h(SwitchRow, { label: isWidget ? '无冲突时在当前人物卡勾选' : '自动勾选无冲突组件', checked: importSelectNew, onChange: setImportSelectNew }),
           h('div', { className: 'pt-mgr-sec' }, '包含组件（' + (preview.items || []).length + '）'),
           (preview.items || []).map(it => h('div', { key: it.id, className: 'pt-mgr-row' },
             h('span', { className: 'pt-mgr-row-text' },
               h('strong', null, it.name),
+              isWidget && h('small', null, syntaxOf(it)),
+              isWidget && h('small', null, '示例 ' + marker(it)),
               h('small', null, [it.category, it.trigger ? '触发词：' + it.trigger : '自动排版'].filter(Boolean).join(' · '))
             )
           )),

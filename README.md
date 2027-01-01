@@ -10,6 +10,7 @@
 - 前台故事/剧本/白手套写作参考提示词自动注入（每张人物卡总开关默认关闭）
 - 88 张预制无字 WebP 底图按需下载、SHA-256 校验与浏览器本地缓存
 - `.dshpt` 素材包导入预览、绑定与导出（持久化于插件数据存储）
+- [单文件 HTML 道具导入](docs/paper-theater.md#35-单文件-html-互动道具)，可直接试用[折笺示例](examples/folded-note.html)
 - 全局自定义物理互动小组件设计工坊（`/paper-widget` Skill + `paper_theater_widget` 门控工具）
 
 ## 塔罗抽牌

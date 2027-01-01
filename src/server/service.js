@@ -34,7 +34,7 @@ import {
   unpackPaperTheaterArchive
 } from '../shared/pack.js'
 import { createPaperWidgetStore } from '../shared/widget-store.js'
-import { auditWidgetHtml, buildWidgetTexturePrompt, WIDGET_EMBLEM_PRESETS } from '../shared/widget-prompt.js'
+import { auditWidgetHtml, inspectWidgetHtml, MAX_WIDGET_HTML_BYTES, buildWidgetTexturePrompt, WIDGET_EMBLEM_PRESETS } from '../shared/widget-prompt.js'
 import { createPrintsPackManager } from '../shared/prints-pack.js'
 import harborManifest from '../shared/reading.json'
 import magicScenes from '../shared/magic-scenes.js'
@@ -860,9 +860,42 @@ export function createStandalonePaperTheater({
     }
   }
 
+  function stageImport(card, payload) {
+    const importId = randomUUID()
+    if (pendingImports.size >= MAX_PENDING_IMPORTS) {
+      const oldest = pendingImports.keys().next().value
+      pendingImports.delete(oldest)
+    }
+    pendingImports.set(importId, {
+      card,
+      ...payload,
+      expiresAt: Date.now() + PENDING_IMPORT_TTL_MS
+    })
+    return importId
+  }
+
   async function inspectPack({ sessionId, bytes, filePath, filename: inputName = '' }) {
     sweepPendingImports()
     const { view } = await read(sessionId)
+    if (/\.html?$/i.test(inputName)) {
+      check(bytes?.length && bytes.length <= MAX_WIDGET_HTML_BYTES, '请提供非空、1 MiB 以内的 HTML 文件')
+      let html
+      try { html = new TextDecoder('utf-8', { fatal: true }).decode(bytes) }
+      catch { throw new Error('道具 HTML 请使用 UTF-8 编码') }
+      const widget = inspectWidgetHtml(html)
+      const { name, trigger, aliases, fieldNames, sample, minFields, skinPresets, textureSlots } = widget
+      const item = { id: 'preview', template: 'widget', name, trigger, aliases, fieldNames, sample, minFields }
+      return {
+        kind: 'widget',
+        importId: stageImport(view.card, { widget }),
+        card: view.card,
+        pack: { name, description: widget.note || widget.interaction },
+        stats: { items: 1, bytes: bytes.length, skins: skinPresets.length, slots: textureSlots.length },
+        items: [item],
+        conflicts: computeConflicts([item], view),
+        warnings: ['确认后将新增到全局小组件工坊，所有人物卡均可选用。HTML 脚本会在受限沙盒中运行，请仅导入可信文件。']
+      }
+    }
     const unpacked = await unpackPaperTheaterArchive({ bytes, filePath, filename: inputName })
     const packs = await store.readPacks()
     const existing = Object.values(packs || {}).find(p => p?.meta?.id === unpacked.meta.id) || null
@@ -874,17 +907,7 @@ export function createStandalonePaperTheater({
     } : null
     const excludeGroupId = existing ? 'pack/' + existing.id : ''
     const conflicts = computeConflicts(unpacked.items, view, excludeGroupId)
-    const importId = randomUUID()
-    if (pendingImports.size >= MAX_PENDING_IMPORTS) {
-      const oldest = pendingImports.keys().next().value
-      pendingImports.delete(oldest)
-    }
-    pendingImports.set(importId, {
-      card: view.card,
-      unpacked,
-      existingPack,
-      expiresAt: Date.now() + PENDING_IMPORT_TTL_MS
-    })
+    const importId = stageImport(view.card, { unpacked, existingPack })
     return {
       importId,
       card: view.card,
@@ -980,6 +1003,24 @@ export function createStandalonePaperTheater({
       check(view.card === args.card, '人物卡已改变')
       const pending = pendingImports.get(args.importId)
       check(pending && pending.card === view.card, '导入预览已过期，请重新选择文件')
+      if (pending.widget) {
+        pendingImports.delete(args.importId)
+        const { widget } = await widgetStore.save(pending.widget, { summary: '导入 HTML 道具' })
+        const conflict = computeConflicts([widget], view)[0]
+        const select = args.selectNew !== false && args.bindToCard !== false
+        if (select && !conflict) {
+          await store.updateJson(filename(view.card), cur => ({
+            ...(cur || { enabled: false, off: [], custom: [], edits: {}, overrides: {} }),
+            selected: [...(cur?.selected || DEFAULT_SELECTED), 'studio/' + widget.id],
+            revision: (cur?.revision || 0) + 1
+          }))
+        }
+        const result = (await catalog(view.card, await store.readJson(filename(view.card)), view.cardName)).view
+        return {
+          widgetId: widget.id, groupId: 'studio', view: result, revision: result.revision,
+          skippedConflicts: select && conflict ? [{ word: conflict.word, itemId: widget.id, itemName: widget.name }] : []
+        }
+      }
       const mode = ['install', 'update', 'keep-both'].includes(args.mode) ? args.mode : 'install'
       const { unpacked, existingPack } = pending
       const meta = unpacked.meta

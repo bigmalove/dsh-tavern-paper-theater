@@ -237,8 +237,8 @@ export function normalizeWidgetEmblem(raw) {
   return ''
 }
 
-const INTERACTIVE_SKIN_PROMPT = '互动卡片可选属性（不写则用默认）：风格按本件列出的名称填写，未列出时可用风格=旧棉纸/牛皮档案/暗夜烫金/现代白卡/羊皮古卷，抬头=…，印章=…，封条=…，徽章=燕鸥/海锚/罗盘/星芒/皇冠/羽翼/花环/无。'
-const WIDGET_SKIN_PROMPT = '自定义小组件可选属性（不写则用默认）：风格=…（按该组件列出的可选风格填写），抬头=…，印章=…，封条=…，徽章=…。'
+const INTERACTIVE_SKIN_PROMPT = '内置互动卡片可选属性（不写则用默认）：风格按本件列出的名称填写，未列出时可用风格=旧棉纸/牛皮档案/暗夜烫金/现代白卡/羊皮古卷，抬头=…，印章=…，封条=…，徽章=燕鸥/海锚/罗盘/星芒/皇冠/羽翼/花环/无。'
+
 const SCENE_TEXT_PROMPT = '插画支持纯图（只写【触发词】）或在图片下方独立排版文字（不在图片上叠字）：1 项为题注，2～3 项可作章节首页（章次｜标题｜副题）；末尾可按需附 字效=活字压印/烫金流光/水墨晕染/雾散浮现/竖排朱印/无。'
 
 export const effects = { still: '静态', mist: '水墨流光', dust: '浮光微粒', curl: '纸页微弯', rive: 'Rive 动画' }
@@ -340,7 +340,6 @@ export function compileReading(catalog, preview = false) {
   const words = new Map(), active = new Set(), initials = new Set(), all = new Map()
   const conflicts = new Set(), lines = []
   let hasBuiltinInteractive = false
-  let hasWidgetInteractive = false
   let hasScene = false
   for (const group of catalog.groups || []) for (const item of group.items || []) {
     const on = selected.has(item.key) && !off.has(group.id)
@@ -357,13 +356,12 @@ export function compileReading(catalog, preview = false) {
     if (!on) continue
     active.add(item.key)
     if (item.template === 'scene') hasScene = true
-    if (item.template === 'widget') hasWidgetInteractive = true
-    else if (INTERACTIVE_TEMPLATES.includes(item.template)) hasBuiltinInteractive = true
+    if (item.template !== 'widget' && INTERACTIVE_TEMPLATES.includes(item.template)) hasBuiltinInteractive = true
     const syntax = syntaxOf(item)
     const registryPrompt = promptForItem(item)
     const registryHint = registryPrompt.startsWith(syntax) ? registryPrompt.slice(syntax.length).trim() : registryPrompt
-    const widgetSkins = item.template === 'widget' && Array.isArray(item.skinPresets) && item.skinPresets.length
-      ? '可选风格：' + item.skinPresets.map(p => p.label || p.key).filter(Boolean).join('/')
+    const widgetSkins = item.template === 'widget' && Array.isArray(item.skinPresets) && item.skinPresets.length > 1
+      ? '可在末尾加｜风格=风格名，可选风格：' + item.skinPresets.map(p => p.label || p.key).filter(Boolean).join('/')
       : ''
     const materials = Object.hasOwn(PROP_MATERIALS, item.template) ? '本件风格：' + PROP_MATERIALS[item.template].join('/') : ''
     const defaultTextEffect = item.template === 'scene' && item.textEffect && item.textEffect !== 'none' && Object.hasOwn(TEXT_EFFECTS, item.textEffect)
@@ -378,12 +376,12 @@ export function compileReading(catalog, preview = false) {
   const enabled = preview || catalog.enabled
   const extraHints = [
     ...(hasScene ? [SCENE_TEXT_PROMPT] : []),
-    ...(hasBuiltinInteractive ? [INTERACTIVE_SKIN_PROMPT] : (hasWidgetInteractive ? [WIDGET_SKIN_PROMPT] : []))
+    ...(hasBuiltinInteractive ? [INTERACTIVE_SKIN_PROMPT] : [])
   ]
   const prompt = !enabled || !lines.length || conflicts.size ? '' : [
     '纸上剧场',
     '剧情适合时可在正文中另起一段使用以下组件，不必每轮使用。每个组件独占一行，以【开头，以】结束。字段写故事实际内容，字段内不写【】、竖线或换行。',
-    ...(hasBuiltinInteractive || hasWidgetInteractive ? ['可选属性写在最后一个字段之后、】之前，每个属性前加一个｜。格式示例：【触发词｜字段内容｜风格=风格名｜抬头=标题】。】后不要追加属性。'] : []),
+    ...(hasBuiltinInteractive ? ['可选属性写在最后一个字段之后、】之前，每个属性前加一个｜。格式示例：【触发词｜字段内容｜风格=风格名｜抬头=标题】。】后不要追加属性。'] : []),
     ...extraHints,
     ...lines
   ].join('\n')
