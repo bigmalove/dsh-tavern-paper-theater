@@ -1,14 +1,15 @@
 import { splitReading } from '../../shared/contract.js'
+import { cardInstance } from './card-instance.js'
 import { mountCard } from './mount.js'
 
 export function createRenderer({ React, loadPixi, loadScript, loadWidgetHtml }) {
   const h = React.createElement
 
-  function Card({ block, identity, effect, slot, readingMode, plain }) {
+  function Card({ block, identity, instance, effect, slot, readingMode, plain }) {
     const hostRef = React.useRef(null)
     const mountedRef = React.useRef(null)
-    const propsRef = React.useRef({ block, identity, effect, slot, readingMode, plain, loadPixi, loadScript, loadWidgetHtml })
-    propsRef.current = { block, identity, effect, slot, readingMode, plain, loadPixi, loadScript, loadWidgetHtml }
+    const propsRef = React.useRef({ block, identity, instance, effect, slot, readingMode, plain, loadPixi, loadScript, loadWidgetHtml })
+    propsRef.current = { block, identity, instance, effect, slot, readingMode, plain, loadPixi, loadScript, loadWidgetHtml }
 
     // 必须在 useLayoutEffect 内同步挂载，避免原生阅读器首帧测出高度为 0。
     React.useLayoutEffect(() => {
@@ -23,8 +24,8 @@ export function createRenderer({ React, loadPixi, loadScript, loadWidgetHtml }) 
     }, [])
 
     React.useLayoutEffect(() => {
-      mountedRef.current?.update({ block, identity, effect, slot, readingMode, plain, loadPixi, loadScript, loadWidgetHtml })
-    }, [block, identity, effect, slot, readingMode, plain])
+      mountedRef.current?.update({ block, identity, instance, effect, slot, readingMode, plain, loadPixi, loadScript, loadWidgetHtml })
+    }, [block, identity, instance, effect, slot, readingMode, plain])
 
     return h('div', { ref: hostRef, className: 'pt-mount' })
   }
@@ -33,6 +34,8 @@ export function createRenderer({ React, loadPixi, loadScript, loadWidgetHtml }) 
   function project({ text, key, offset = 0, render, reading, scope, streaming, slot = false, plain = false, wrapCard }) {
     const blocks = splitReading(text, reading?.compiled, streaming)
     if (!blocks) return render(text, key, offset)
+    const counts = new Map()
+    for (const { raw } of blocks) if (raw) counts.set(raw, (counts.get(raw) || 0) + 1)
     const children = blocks.map(block => {
       const partKey = key + '-pt-' + block.start
       if (!block.item) {
@@ -46,11 +49,16 @@ export function createRenderer({ React, loadPixi, loadScript, loadWidgetHtml }) 
         return slot ? block.fallback : h('div', { key: partKey, className: 'pt-plain' }, block.fallback)
       }
       const { item } = block
-      const id = JSON.stringify([scope, key, offset + block.start, item.key, block.raw])
+      const start = offset + block.start
+      const oldKey = JSON.stringify([scope, key, start, item.key, block.raw])
+      const context = typeof scope === 'object' ? scope : { gameId: scope, turn: 0 }
+      const instance = !streaming && scope ? cardInstance({ card: reading.catalog.card, ...context },
+        block, start, offset === 0 && counts.get(block.raw) === 1, oldKey) : null
+      const id = instance?.id || oldKey
       const cardNode = h(Card, {
         block,
         key: id,
-        identity: !streaming && scope ? id : null,
+        identity: instance?.id, instance,
         slot,
         effect: reading.catalog.overrides?.[item.key] || item.effect
       })

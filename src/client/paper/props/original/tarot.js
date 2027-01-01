@@ -1498,7 +1498,7 @@ export function mountComponent(root, initialProps = {}) {
     random = false,
     drawing = false,
     checking = false,
-    submitDraw,
+    canSubmit,
     stopWatching,
     delivery = '',
     open = false,
@@ -1554,7 +1554,7 @@ export function mountComponent(root, initialProps = {}) {
     toggle.disabled = hot.disabled = drawing || checking
     tag.textContent = s.labels.header || ''
     toggle.textContent = drawing ? '抽牌中…' : open ? '收起牌面' : waiting ? '随机抽一张' : '再次查看'
-    if (waiting && submitDraw) toggle.textContent = '抽牌并续写'
+    if (waiting && canSubmit) toggle.textContent = '抽牌并续写'
     if (checking) toggle.textContent = '等待本轮完成…'
     hot.setAttribute('aria-label', toggle.textContent)
     hot.setAttribute('aria-pressed', String(open))
@@ -1575,8 +1575,8 @@ export function mountComponent(root, initialProps = {}) {
     if (random && open && !busy) msg.textContent = delivery || (props.state?.sent ? '抽牌结果已回传' : '可复制抽牌结果')
     if (random && props.preview && open && !busy) msg.textContent = '仅供试抽，不会发送到对话'
     if (waiting && !busy) msg.textContent = '从 78 张牌中随机抽取 · 正逆位各半'
-    if (waiting && submitDraw && !busy) msg.textContent = '点击或拖出顶牌，自动发送抽牌结果并续写'
-    if (waiting && props.watchTarot && !submitDraw && !checking) msg.textContent = '仅在本地抽牌，不发送结果'
+    if (waiting && canSubmit && !busy) msg.textContent = '点击或拖出顶牌，自动发送抽牌结果并续写'
+    if (waiting && !props.preview && !canSubmit && !checking) msg.textContent = '仅在本地抽牌，不发送结果'
     if (checking) msg.textContent = '正在等待酒馆完成本轮结算'
     if (drawing) msg.textContent = '正在翻开牌面…'
     article.hidden = !(plain || open) || !f.some(Boolean)
@@ -1750,6 +1750,8 @@ export function mountComponent(root, initialProps = {}) {
         return
       }
       // 先锁定结果，异步解码、动画中断或离屏回收都不能重抽。
+      const receipt = props.events.emit({ action: 'draw', ...draw })
+      if (receipt.status === 'rejected') return
       props.state = { draw, open: false, read: false }
       props.onStateChange?.({ ...props.state })
       f = [drawnCard(draw).name, draw.direction, '', '']
@@ -1757,10 +1759,15 @@ export function mountComponent(root, initialProps = {}) {
       drawing = true
       stopWatching?.()
       stopWatching = null
-      if (submitDraw) {
+      if (canSubmit) {
         delivery = '已抽牌，正在提交并续写…'
-        submitDraw(draw).then(() => {
+        Promise.resolve(receipt).then(result => {
           if (dead) return
+          if (result.status === 'rejected') {
+            delivery = result.reason === 'stale' ? '本轮已过期，结果仅在本地保留' : '回传被拒绝，可复制抽牌结果'
+            label()
+            return
+          }
           delivery = '抽牌结果已回传'
           props.state = { ...props.state, sent: true }
           props.onStateChange?.({ ...props.state })
@@ -1875,6 +1882,7 @@ export function mountComponent(root, initialProps = {}) {
     open = read = false
     target = rest(false)
     o = { ...target, v: 0 }
+    props.onStateChange?.({})
     f = fields([])
     go(true)
   })
@@ -2014,13 +2022,13 @@ export function mountComponent(root, initialProps = {}) {
     s = null
   }
   update(initialProps)
-  if (random && !f[0] && props.watchTarot) {
+  if (random && !f[0] && props.events?.watch) {
     checking = true
     label()
-    stopWatching = props.watchTarot(submit => {
+    stopWatching = props.events.watch(submit => {
       if (dead || f[0]) return
       checking = submit === undefined
-      submitDraw = submit
+      canSubmit = submit
       label()
     })
   }

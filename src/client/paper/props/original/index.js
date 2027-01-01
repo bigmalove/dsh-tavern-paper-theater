@@ -178,7 +178,7 @@ function mountWhenVisible(root, options) {
       instance = universal[template](root, {
         ...props,
         artwork,
-        watchTarot: options.watchTarot,
+        events: options.events,
         preview: options.preview,
         frames,
         prepared,

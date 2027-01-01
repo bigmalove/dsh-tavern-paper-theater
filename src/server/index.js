@@ -8,6 +8,7 @@ import { auditWidgetHtml } from '../shared/widget-prompt.js'
 import { PAPER_PACK_LIMITS } from '../shared/pack.js'
 import { createPluginDataAdapter } from './store.js'
 import { createStandalonePaperTheater } from './service.js'
+import { MARKER_PATTERN } from '../shared/contract.js'
 
 export const name = 'dsh-tavern-paper-theater'
 export const inject = ['tavern']
@@ -84,6 +85,17 @@ export function apply(ctx) {
   // 1) 主 RPC：读写配置、导入确认、全局小组件库 CRUD 与纹理生图
   if (typeof tavern.handle === 'function') {
     const handle = createTransport(tavern, keep)
+    // 只返回已提交正文的标记索引，不传出变量、原始正文或角色卡内容。
+    keep(handle('paper-theater:markers', async ({ sessionId, turn }) => {
+      if (!sessionId || !Number.isSafeInteger(turn) || turn < 1 || typeof tavern.getTurn !== 'function') return null
+      const row = await tavern.getTurn({ gameId: sessionId, turn })
+      if (!row || row.turn !== turn || typeof row.text !== 'string') return null
+      return {
+        turn, textVersion: row.textVersion, card: row.card?.id, branchId: row.branchId,
+        markers: Array.from(row.text.matchAll(MARKER_PATTERN), match => ({ raw: match[0].trim(), start: match.index }))
+      }
+    }))
+
     keep(handle('paper-theater:rpc', async (args = {}) => {
       const result = await paper.request(args)
       if (MUTATING_OPS.has(args.op) && args.sessionId) {

@@ -88,9 +88,9 @@ function digest(value) {
 
 /** 为正文中的一次标记生成稳定且可区分的实例身份。 */
 export function createInteractionInstanceId({
-  gameId = '', cardId = '', turn = '', textVersion = '', itemKey = '', sourceOffset = '', occurrence = '', raw = ''
+  gameId = '', branchId, cardId = '', turn = '', textVersion = '', itemKey = '', sourceOffset = '', occurrence = '', raw = ''
 } = {}) {
-  return 'pt-i-' + digest(stable({ gameId, cardId, turn, textVersion, itemKey, sourceOffset, occurrence, raw }))
+  return 'pt-i-' + digest(stable({ gameId, ...(branchId == null ? {} : { branchId }), cardId, turn, textVersion, itemKey, sourceOffset, occurrence, raw }))
 }
 
 /** 为可重试的动作请求生成稳定 ID。相同输入会得到相同 ID。 */
@@ -113,7 +113,7 @@ export function validateActionRequest(raw, context = {}) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, reason: 'invalid' }
   const event = normalizeCardEvent(raw.event)
   if (!text(raw.gameId) || !Number.isSafeInteger(raw.turn) || raw.turn < 0 ||
-      !text(raw.textVersion, MAX_ID) || !text(raw.instanceId) || !text(raw.nodeId) ||
+      (!text(raw.textVersion, MAX_ID) && !Number.isSafeInteger(raw.textVersion)) || !text(raw.instanceId) || !text(raw.nodeId) ||
       !text(raw.requestId) || !event) return { ok: false, reason: 'invalid' }
   if (context.gameId !== undefined && raw.gameId !== context.gameId) return { ok: false, reason: 'stale' }
   if (context.turn !== undefined && raw.turn !== context.turn) return { ok: false, reason: 'stale' }

@@ -6,7 +6,7 @@ import { drawCoverImage, loadTextureImage } from '../surface.js'
 /* DSH Tavern · 纸上剧场 / 02  雾港夜航渡轮票
    Original penwork, engine turning, paper and tear renderer. No dependencies.
    All printing plates are shared; perforation, gesture and timing are per ticket. */
-export function create(host, { frames = globalThis, prepared, block, progress, skin, surface, initialWidth, shared, scale = 2 }) {
+export function create(host, { frames = globalThis, prepared, block, progress, events, skin, surface, initialWidth, shared, scale = 2 }) {
   const fields = block.fields
 
   const W = 1024,
@@ -1294,7 +1294,7 @@ export function create(host, { frames = globalThis, prepared, block, progress, s
     go(dest) {
       frames.cancelAnimationFrame(this.frame)
       this.goal = dest
-      progress.set(dest === 2 ? 'checked' : '')
+      events.emit({ action: dest === 2 ? 'consume' : 'activate' })
       this.live.textContent = ''
       this.label.textContent = dest ? '复原船票' : '点按或拖动右侧票根'
       this.tab.setAttribute('aria-label', dest ? '复原船票' : '撕下右侧票根')

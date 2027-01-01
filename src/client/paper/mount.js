@@ -1,3 +1,5 @@
+import { createProgressStore } from './progress.js'
+import { cardEvents } from './card-events.js'
 import { compileReading, splitReading, templates, INTERACTIVE_TEMPLATES } from '../../shared/contract.js'
 import { renderFolio } from './folio.js'
 import { ornamentBody } from './ornaments.js'
@@ -53,59 +55,6 @@ function createOrnament(name) {
   path.setAttribute('stroke-width', '1.2')
   svg.append(path)
   return svg
-}
-
-function createProgressStore(identity, onChange) {
-  let state = ''
-  let storageKey = null
-  let touched = null
-  let disposed = false
-  let currentIdentity = identity || ''
-
-  function resolveKey(id) {
-    storageKey = null
-    if (!id || !globalThis.crypto?.subtle?.digest) return
-    const bytes = new TextEncoder().encode(id)
-    crypto.subtle.digest('SHA-256', bytes).then(result => {
-      if (disposed || currentIdentity !== id) return
-      const key = 'dsh.paper.item.' + Array.from(new Uint8Array(result), n => n.toString(16).padStart(2, '0')).join('')
-      storageKey = key
-      if (touched !== null) {
-        try { localStorage.setItem(key, touched) } catch {}
-      } else {
-        try {
-          const saved = localStorage.getItem(key) || ''
-          if (saved !== state) { state = saved; onChange(state, true) }
-        } catch {}
-      }
-    }).catch(() => {})
-  }
-
-  if (currentIdentity) resolveKey(currentIdentity)
-
-  return {
-    get: () => state,
-    set(value) {
-      state = value
-      touched = value
-      if (currentIdentity && storageKey) {
-        try { localStorage.setItem(storageKey, value) } catch {}
-      }
-      onChange(state)
-    },
-    updateIdentity(nextIdentity) {
-      const normalized = nextIdentity || ''
-      if (normalized === currentIdentity) return
-      currentIdentity = normalized
-      touched = null
-      state = ''
-      resolveKey(currentIdentity)
-    },
-    dispose() {
-      disposed = true
-      storageKey = null
-    }
-  }
 }
 
 function mountArt({ image, item, effect, loadPixi, loadScript }) {
@@ -202,11 +151,31 @@ export function mountCard(container, initial) {
   let rootNode = null
   let disposed = false
 
-  const progress = createProgressStore(identity, (_, restored) => {
-    if (disposed) return
-    if (!propHandle || (restored && useOriginal(block))) draw()
-    else if (restored && block.item.template === 'widget') propHandle.update({ progress })
-  })
+  let progress, events, loading, storageWarning
+  function startProgress(options) {
+    progress?.dispose()
+    cleanupProp()
+    const instance = options.preview || !INTERACTIVE_TEMPLATES.includes(block.item.template) ? null : options.instance
+    storageWarning = false
+    const store = progress = createProgressStore(instance, block.item.template, () => {
+      storageWarning = true
+      if (!loading) showWarning()
+    })
+    loading = Boolean(instance)
+    if (!loading) return draw()
+    container.textContent = '正在读取' + (block.item.name || '卡片') + '…'
+    store.ready.then(() => {
+      if (disposed || store !== progress) return
+      loading = false
+      draw()
+    })
+  }
+
+  function showWarning() {
+    if (storageWarning && !container.querySelector('.pt-storage-warning')) {
+      container.append(el('small', { className: 'pt-storage-warning', role: 'status', text: '本机存储不可用，进度仅在当前页面保留。' }))
+    }
+  }
 
   function cleanupArt() {
     artHandle?.dispose()
@@ -214,6 +183,7 @@ export function mountCard(container, initial) {
   }
 
   function cleanupProp() {
+    events?.dispose()
     propHandle?.dispose()
     propHandle = null
   }
@@ -250,8 +220,10 @@ export function mountCard(container, initial) {
     const propMounter = useOriginal(block) ? mountOriginal : Object.hasOwn(PROP_MOUNTERS, t) ? PROP_MOUNTERS[t] : null
     if (propMounter && INTERACTIVE_TEMPLATES.includes(t)) {
       const skin = t === 'widget' ? (block.props || {}) : resolveSkin(item, props, dark)
-      propHandle = propMounter(container, { block, skin, progress, watchTarot: initial.watchTarot, preview: initial.preview, slot, dark, readingMode, plain, loadWidgetHtml })
+      events = cardEvents(block, progress, !initial.preview && initial.instance ? initial.watchTarot : undefined)
+      propHandle = propMounter(container, { block, skin, progress, events, preview: initial.preview, slot, dark, readingMode, plain, loadWidgetHtml })
       rootNode = propHandle?.root || null
+      showWarning()
       return
     }
 
@@ -324,7 +296,7 @@ export function mountCard(container, initial) {
     if (pendingAnimate) triggerAnimation(t)
   }
 
-  draw()
+  startProgress(initial)
 
   return {
     update(next) {
@@ -352,7 +324,13 @@ export function mountCard(container, initial) {
       loadPixi = next.loadPixi
       loadScript = next.loadScript
       if (next.loadWidgetHtml) loadWidgetHtml = next.loadWidgetHtml
-      progress.updateIdentity(identity)
+      if (identity !== prevIdentity || block.item.template !== currentTemplate) {
+        initial = next
+        currentTemplate = block.item.template
+        currentRaw = block.raw
+        return startProgress(next)
+      }
+      if (loading) return
       if (propHandle && currentTemplate === 'widget' && block.item?.template === 'widget' && typeof propHandle.update === 'function') {
         propHandle.update({ block, progress, slot, dark, readingMode, plain, loadWidgetHtml })
         currentRaw = block.raw

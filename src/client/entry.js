@@ -4,11 +4,12 @@ import { callHost } from './transport.js'
 import React from 'react'
 import ReactDOM from 'react-dom'
 import { createPaperWeb } from './paper/client.js'
+import { hasVersion, locateMarker, registerMarker } from './paper/card-instance.js'
 import { tarotAction } from './paper/tarot-action.js'
 import { mountCard } from './paper/mount.js'
 import { renderFolio } from './paper/folio.js'
 import { setPrintLoader } from './paper/props/original/prints.js'
-import { compileReading, splitReading, MARKER_PATTERN } from '../shared/contract.js'
+import { compileReading, splitReading, MARKER_PATTERN, INTERACTIVE_TEMPLATES } from '../shared/contract.js'
 
 const PLUGIN_ID = 'dsh-tavern-paper-theater'
 const PANEL_ID = 'paper-theater'
@@ -464,7 +465,19 @@ export function apply(ctx) {
     return renderFolio(h, compiled?.layout, children)
   }
 
-  function PaperTheaterMarkerView({ match, gameId, turn, streaming }) {
+  // 同轮多张卡只并发读取一次，重挂载后重新核对版本。
+  const pendingTurns = new Map()
+  function markerSnapshot(gameId, turn, card, branchId, textVersion) {
+    const key = JSON.stringify([gameId, turn, card, branchId, textVersion])
+    if (!pendingTurns.has(key)) {
+      const request = callHost(ui, 'paper-theater:markers', { sessionId: gameId, turn })
+        .catch(() => null).finally(() => pendingTurns.delete(key))
+      pendingTurns.set(key, request)
+    }
+    return pendingTurns.get(key)
+  }
+
+  function PaperTheaterMarkerView({ match, gameId, turn, streaming, branchId, textVersion }) {
     const snap = useReadingSnapshot(gameId)
     const hostRef = useRef(null)
     const mountedRef = useRef(null)
@@ -476,36 +489,43 @@ export function apply(ctx) {
     const canRender = Boolean(block && block.show)
     const plainFallback = Boolean(block && !block.show && block.fallback)
     const effect = block ? (snap.catalog.overrides?.[block.item.key] || block.item.effect) : null
-    const identity = block && !streaming && gameId
-      ? JSON.stringify([PLUGIN_ID, gameId, snap.catalog.card, turn, block.item.key, block.raw])
-      : null
+    const card = snap?.catalog?.card
 
     useLayoutEffect(() => {
       const host = hostRef.current
-      if (!host || !canRender || !block) {
+      if (!host || !canRender || !block) return
+      let disposed = false
+      const unregister = registerMarker(host, block.raw)
+      function mount(instance) {
+        const version = instance?.textVersion
+        mountedRef.current = mountCard(host, {
+          block, instance, identity: instance?.id,
+          watchTarot: instance && hasVersion(version) && block.item.template === 'tarot' && block.fields[0] === '随机'
+            ? tarotAction(ui, gameId, turn, version, instance.id) : undefined,
+          effect, slot: false, readingMode: 'book', plain: false,
+          loadPixi: loadPixiSafe, loadScript: loadScriptSafe,
+          loadWidgetHtml: (id, ver) => loadWidgetHtml(id, ver, gameId)
+        })
+      }
+      if (streaming || !gameId || !card || !Number.isSafeInteger(turn) ||
+          !INTERACTIVE_TEMPLATES.includes(block.item.template)) mount(null)
+      else {
+        host.textContent = '正在读取' + (block.item.name || '卡片') + '…'
+        markerSnapshot(gameId, turn, card, branchId, textVersion).then(snapshot => {
+          if (disposed) return
+          const scope = { gameId, card, turn, branchId }
+          if (hasVersion(textVersion) && textVersion !== snapshot?.textVersion) snapshot = null
+          mount(locateMarker(host, block, scope, snapshot))
+        })
+      }
+      return () => {
+        disposed = true
+        unregister()
         mountedRef.current?.dispose()
         mountedRef.current = null
-        return
       }
-      const handle = mountCard(host, {
-        block,
-        identity,
-        watchTarot: identity && block.item.template === 'tarot' && block.fields[0] === '随机'
-          ? tarotAction(ui, gameId, turn) : undefined,
-        effect,
-        slot: false,
-        readingMode: 'book',
-        plain: false,
-        loadPixi: loadPixiSafe,
-        loadScript: loadScriptSafe,
-        loadWidgetHtml: (id, ver) => loadWidgetHtml(id, ver, gameId)
-      })
-      mountedRef.current = handle
-      return () => {
-        mountedRef.current = null
-        handle.dispose()
-      }
-    }, [canRender, block?.raw, block?.item?.key, block?.ornament, block?.image?.src, identity, effect, gameId])
+    }, [canRender, block?.raw, block?.item?.key, block?.item?.template, block?.ornament, block?.image?.src,
+      card, gameId, turn, branchId, textVersion, streaming, effect])
 
     if (plainFallback) return h('div', { className: 'pt-plain' }, block.fallback)
     if (!canRender) return h('span', null, match)
@@ -597,8 +617,7 @@ export function apply(ctx) {
   if (typeof ui.registerTextMarker === 'function') {
     registerSafely('paper-theater: text marker', () => ui.registerTextMarker({
       pattern: MARKER_PATTERN,
-      render: ({ match, gameId, turn, streaming }) =>
-        h(PaperTheaterMarkerView, { match, gameId, turn, streaming })
+      render: props => h(PaperTheaterMarkerView, props)
     }))
   }
 
