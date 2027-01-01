@@ -1,31 +1,28 @@
 import { activeLayout, isLayoutOrnament, layoutOrnament } from './layout.js'
+import {
+  LEGACY_TEMPLATE_LABELS,
+  fieldsForTemplate,
+  promptForItem
+} from './interactive-registry.js'
+
+export {
+  INTERACTIVE_CATEGORIES, INTERACTIVE_ACTIONS, INTERACTIVE_FIELD_TYPES,
+  LEGACY_TEMPLATE_LABELS, TEMPLATE_REGISTRY, templateRegistry,
+  validateTemplateSpec, registerTemplate, getTemplateSpec, templateSpec,
+  listTemplateSpecs, categoryForTemplate, categoryOfTemplate, actionsForTemplate,
+  fieldsForTemplate, fieldSpecsForTemplate, mapTemplateFields, parseTemplateFields,
+  fieldsObject, exampleForTemplate, sampleForTemplate, exampleForItem,
+  plainText, toPlainText, renderPlainText, promptForTemplate, templatePrompt, promptForItem, categoryForItem,
+  classifyItem, describeItem, annotateItem, buildInteractiveRegistry,
+  createInteractiveRegistry, THEME_ITEM_CATEGORIES, THEME_ITEM_REGISTRY,
+  themeItemRegistry, getThemeItemSpec, listThemeItemSpecs, categoryForThemeItem
+} from './interactive-registry.js'
 
 // 请求汇编、管理页预览与两端阅读器共用的纸上剧场数据契约。
-export const templates = {
-  scene: ['插画', '章次或题注', '标题', '副题'],
-  polaroid: ['互动卡片', '画面说明', '题字', '日期或署名'],
-  letter: ['互动卡片', '标题', '信件正文', '落款'],
-  postcard: ['互动卡片', '标题', '留言', '署名'],
-  ticket: ['互动卡片', '出发地', '目的地', '时间', '票根线索'],
-  telegram: ['互动卡片', '编号', '密文正文', '发件与时间'],
-  map: ['互动卡片', '标题', '地点手记'],
-  diary: ['互动卡片', '日期或标题', '手记正文', '夹藏便笺'],
-  archive: ['互动卡片', '标题', '编号', '正文', '批注'],
-  newspaper: ['互动卡片', '刊名', '日期', '标题', '正文'],
-  scroll: ['互动卡片', '标题', '正文', '落款'],
-  watch: ['互动卡片', '名称', '时间', '铭文', '落款'],
-  tarot: ['互动卡片', '牌名', '正逆位', '关键词', '牌义'],
-  receipt: ['互动卡片', '标题', '时间或编号', '条目明细', '合计或备注'],
-  phone: ['互动卡片', '联系人', '时间', '聊天记录', '备注'],
-  vitals: ['互动卡片', '名称', '指标', '变化', '备注'],
-  widget: ['互动卡片'],
-  chapter: ['排版组件', '章次', '标题', '题注'],
-  aside: ['排版组件', '注题', '注释'],
-  note: ['排版组件', '正文', '署名'],
-  quote: ['排版组件', '引文', '出处'],
-  divider: ['排版组件', '分隔文字'],
-  dropcap: ['排版组件']
-}
+// 旧调用方继续获得相同的数组形状。语义字段由注册表统一维护。
+export const templates = Object.fromEntries(
+  Object.entries(LEGACY_TEMPLATE_LABELS).map(([template, labels]) => [template, [...labels]])
+)
 
 export const ART_LIST_TEMPLATES = []
 export const FIXED_IMAGE_TEMPLATES = [
@@ -324,9 +321,7 @@ export const marker = item => '【' + [item.trigger, ...item.sample].join('｜')
 export const previewMarker = item => item.template === 'tarot' ? marker({ ...item, sample: ['随机'] }) : marker(item)
 export const syntaxOf = item => {
   if (item.template === 'dropcap') return '自动用于同组章首后的首段'
-  const all = item.template === 'widget' && Array.isArray(item.fieldNames)
-    ? item.fieldNames
-    : templates[item.template].slice(1)
+  const all = fieldsForTemplate(item.template, item).map(field => field.label)
   const { min } = fieldBounds(item.template, item)
   const cols = all.map((name, idx) => idx >= min ? name + '(可选)' : name)
   return '【' + [item.trigger, ...cols].join('｜') + '】'
@@ -365,6 +360,8 @@ export function compileReading(catalog, preview = false) {
     if (item.template === 'widget') hasWidgetInteractive = true
     else if (INTERACTIVE_TEMPLATES.includes(item.template)) hasBuiltinInteractive = true
     const syntax = syntaxOf(item)
+    const registryPrompt = promptForItem(item)
+    const registryHint = registryPrompt.startsWith(syntax) ? registryPrompt.slice(syntax.length).trim() : registryPrompt
     const widgetSkins = item.template === 'widget' && Array.isArray(item.skinPresets) && item.skinPresets.length
       ? '可选风格：' + item.skinPresets.map(p => p.label || p.key).filter(Boolean).join('/')
       : ''
@@ -376,7 +373,7 @@ export function compileReading(catalog, preview = false) {
       ? '故事中途指定牌时按上式写牌名、正位或逆位、关键词和牌义，直接展示牌面，接着叙事。若让玩家抽牌决定后续走向，在本轮故事末尾单独写【' + item.trigger + '｜随机｜占卜问题】（问题可省略），写完即停。玩家抽牌时才随机产生牌名和正逆位，不要预告或代抽。等收到玩家抽牌结果后，结合牌义和当前情境续写剧情。'
       : ''
     const photoHint = item.template === 'polaroid' ? '无配图时画面说明直接显影，宜简短。题字与日期或署名写在正面白边，抬头、副题、徽章、印章可定制相纸袋。' : ''
-    lines.push([syntax, item.note, tarotHint, photoHint, defaultTextEffect, materials, widgetSkins, item.art?.length > 1 && '可选画面：' + [...new Set(item.art.map(a => a.name))].join('、')].filter(Boolean).join('  '))
+    lines.push([syntax, registryHint, item.note, tarotHint, photoHint, defaultTextEffect, materials, widgetSkins, item.art?.length > 1 && '可选画面：' + [...new Set(item.art.map(a => a.name))].join('、')].filter(Boolean).join('  '))
   }
   const enabled = preview || catalog.enabled
   const extraHints = [

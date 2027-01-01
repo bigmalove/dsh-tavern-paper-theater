@@ -6,6 +6,7 @@ import { decodeMedia, imageKind } from './media.js'
 import { openZip, writeZip } from './zip.js'
 import { validateShortId } from './id.js'
 import { LAYOUT_STYLES, isLayoutOrnament } from './layout.js'
+import { describeItem } from './interactive-registry.js'
 import {
   templates,
   effects,
@@ -102,7 +103,22 @@ export function readingGroup(data, id, name, files, url, desc = '') {
     check(!ids.has(x.id) && Object.hasOwn(templates, t) && x.name?.trim(), '重复 ID 或无效模板：' + x.id)
     ids.add(x.id)
     const item = { id: x.id, group: id, key: id + '/' + x.id, template: t, name: x.name }
-    if (t === 'dropcap') return item
+    const applySemantics = value => {
+      const semantics = describeItem(value)
+      if (!semantics) return value
+      Object.assign(value, {
+        category: semantics.category,
+        actions: semantics.actions,
+        fields: semantics.fields,
+        fieldSpecs: semantics.fieldSpecs,
+        stateVersion: semantics.stateVersion,
+        example: semantics.example,
+        prompt: semantics.prompt,
+        plainText: semantics.plainText
+      })
+      return value
+    }
+    if (t === 'dropcap') return applySemantics(item)
     const aliases = x.aliases ?? []
     if (isLayoutOrnament(t, x.ornament)) item.ornament = x.ornament
     const bounds = fieldBounds(t, item)
@@ -163,7 +179,7 @@ export function readingGroup(data, id, name, files, url, desc = '') {
       check(normalized, '未知文字特效：' + x.textEffect)
       item.textEffect = normalized
     }
-    return item
+    return applySemantics(item)
   })
   return { id, name, desc, items, ...(styles.length ? { styles } : {}) }
 }
@@ -363,6 +379,8 @@ async function validateMediaBuffers(reading, mediaBuffers) {
 
 export async function packPaperTheaterArchive({ meta, reading, mediaFiles = new Map() }) {
   check(reading && typeof reading === 'object', '缺少 reading 清单')
+  // 注册表字段只存在于运行时，素材包仍保持 dsh.paper-theater/1 的旧形状。
+  const projectedReading = projectReadingForPack(reading)
   const fileMap = new Map()
   let totalMediaBytes = 0
   for (const [rawPath, rawBytes] of mediaFiles.entries()) {
@@ -375,9 +393,9 @@ export async function packPaperTheaterArchive({ meta, reading, mediaFiles = new 
   }
 
   const fileNames = new Set(fileMap.keys())
-  readingGroup(reading, slugifyPackId(meta?.id || meta?.name), String(meta?.name || '素材包'), fileNames, p => p, meta?.description || '')
+  readingGroup(projectedReading, slugifyPackId(meta?.id || meta?.name), String(meta?.name || '素材包'), fileNames, p => p, meta?.description || '')
 
-  const readingBytes = Buffer.from(JSON.stringify(reading, null, 2), 'utf8')
+  const readingBytes = Buffer.from(JSON.stringify(projectedReading, null, 2), 'utf8')
   check(readingBytes.length <= PAPER_PACK_LIMITS.maxReadingJsonBytes, 'reading.json 超过 512 KiB 上限')
 
   const integrity = { 'reading.json': 'sha256:' + sha256Hex(readingBytes) }
@@ -398,7 +416,7 @@ export async function packPaperTheaterArchive({ meta, reading, mediaFiles = new 
     ...(meta?.defaults ? { defaults: meta.defaults } : {}),
     ...(Array.isArray(meta?.scenes) && meta.scenes.length ? { scenes: meta.scenes } : {}),
     integrity
-  }, reading)
+  }, projectedReading)
 
   const packBytes = Buffer.from(JSON.stringify(packMeta, null, 2), 'utf8')
   check(packBytes.length <= PAPER_PACK_LIMITS.maxPackJsonBytes, 'pack.json 超过 128 KiB 上限')
@@ -420,11 +438,28 @@ export async function packPaperTheaterArchive({ meta, reading, mediaFiles = new 
       bytes,
       filename: safeDownloadName(packMeta.name, packMeta.id),
       meta: packMeta,
-      reading
+      reading: projectedReading
     }
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
+}
+
+const DERIVED_ITEM_KEYS = new Set([
+  'category', 'actions', 'fields', 'fieldSpecs', 'stateVersion',
+  'example', 'prompt', 'plainText', 'toPlainText'
+])
+
+function projectReadingForPack(reading) {
+  const out = { ...reading }
+  if (Array.isArray(reading?.items)) {
+    out.items = reading.items.map(item => {
+      const projected = { ...item }
+      for (const key of DERIVED_ITEM_KEYS) delete projected[key]
+      return projected
+    })
+  }
+  return out
 }
 
 export async function unpackPaperTheaterArchive({ bytes, filePath, filename = '' }) {
@@ -576,6 +611,7 @@ function buildUnpackResult(packMeta, reading, group, bundleFiles, warnings, arch
     id: item.id,
     name: item.name,
     template: item.template,
+    // 预览回执继续使用旧的本地化分类标签，运行时条目本身提供语义 category。
     category: templates[item.template]?.[0] || '',
     trigger: item.trigger || '',
     aliases: item.aliases || [],

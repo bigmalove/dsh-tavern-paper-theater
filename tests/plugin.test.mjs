@@ -93,6 +93,17 @@ test('构建、打 ZIP 并从独立安装目录运行纸上剧场：保存、重
   assert.throws(() => playerAction.prepare({ payload: { key: 'invalid', direction: '正位' } }))
   const { card, selected, revision, off } = await rpc('read')
   const magic = (await rpc('read')).groups.find(g => g.id === 'harry-potter')
+  const urban = (await rpc('read')).groups.find(g => g.id === 'modern-urban')
+  assert.ok(urban)
+  assert.equal(urban.items.length, 25)
+  assert.equal(urban.name, '现代都市')
+  for (const item of urban.items) {
+    assert.equal(item.template, 'widget')
+    assert.ok(opened.entries.some(e => e.path === pkg.name + '/assets/modern-urban/' + item.id + '.txt'))
+    const runtime = await rpc('widgetRuntimeHtml', { id: item.widgetId })
+    assert.match(runtime.html, /paper-theater-widget/)
+    assert.equal(runtime.id, item.widgetId)
+  }
   const scenes = magic.items.filter(item => item.template === 'scene')
   assert.equal(scenes.length, 9)
   for (const name of ['霍格沃茨礼堂', '移动楼梯', '猫头鹰棚', '魁地奇球场']) {

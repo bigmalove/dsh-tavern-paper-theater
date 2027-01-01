@@ -11,7 +11,14 @@ import {
   ART_LIST_TEMPLATES,
   FIXED_IMAGE_TEMPLATES,
   EFFECT_TEMPLATES,
-  TEXT_EFFECT_TEMPLATES
+  TEXT_EFFECT_TEMPLATES,
+  TEMPLATE_REGISTRY,
+  THEME_ITEM_CATEGORIES,
+  describeItem,
+  fieldsObject,
+  plainText,
+  promptForTemplate,
+  buildInteractiveRegistry
 } from '../src/shared/contract.js'
 import { createPrintsPackManager } from '../src/shared/prints-pack.js'
 import { packPaperTheaterArchive, unpackPaperTheaterArchive, readingGroup, PAPER_PACK_FORMAT } from '../src/shared/pack.js'
@@ -197,4 +204,63 @@ test('老照片保留剧情字段和袋面属性，只共享无字相纸和内�
   assert.deepEqual([skin, header, sub, emblem, stamp], ['midnight-foil', '北站', '冬日', 'crown', '存档'])
   const manifest = JSON.parse(await readFile(new URL('../src/shared/prints/manifest.json', import.meta.url), 'utf8'))
   assert.deepEqual(Object.keys(manifest.entries['polaroid:full'].layers).sort(), ['face', 'liner'])
+})
+
+test('P0 注册表统一模板字段、分类、提示词和纯文本输出', () => {
+  const ticket = TEMPLATE_REGISTRY.ticket
+  assert.equal(ticket.category, 'operate')
+  assert.deepEqual(ticket.fields.map(field => field.key), ['from', 'to', 'time', 'clue'])
+  assert.equal(ticket.fields[3].required, false)
+  assert.ok(ticket.sample.length >= 3)
+  assert.match(ticket.prompt, /出发地.*目的地.*时间/)
+  assert.deepEqual(fieldsObject('ticket', ['雾港', '白鹭岛', '午夜']), {
+    from: '雾港', to: '白鹭岛', time: '午夜', clue: ''
+  })
+  const ticketText = plainText({ template: 'ticket', name: '渡轮票' }, ['雾港', '白鹭岛', '午夜'])
+  assert.match(ticketText, /渡轮票/)
+  assert.match(ticketText, /出发地：雾港/)
+
+  const theme = describeItem({
+    id: 'marauder-map', template: 'widget', name: '活点地图',
+    fieldNames: ['地图名', '房间列表', '人物路线', '隐藏线索'], minFields: 3,
+    sample: ['霍格沃茨', '礼堂；门厅', '诺拉：礼堂→门厅', '石桥的尽头']
+  })
+  assert.equal(theme.category, THEME_ITEM_CATEGORIES['marauder-map'])
+  assert.deepEqual(theme.fields.map(field => field.label), ['地图名', '房间列表', '人物路线', '隐藏线索'])
+  assert.equal(theme.fields[3].required, false)
+  assert.match(theme.plainText, /活点地图/)
+  assert.match(theme.plainText, /地图名：霍格沃茨/)
+
+  const registry = buildInteractiveRegistry({ items: [
+    { id: 'ticket', template: 'ticket', name: '船票', sample: ['雾港', '白鹭岛', '午夜'], trigger: '船票' },
+    { id: 'map', template: 'widget', name: '地图', fieldNames: ['名称'], minFields: 1, sample: ['霍格沃茨'] }
+  ] })
+  assert.equal(registry.byCategory.operate.length, 2)
+  assert.equal(registry.byCategory.browse.length, 0)
+  assert.match(promptForTemplate({ template: 'ticket', trigger: '船票' }), /【船票｜出发地/)
+})
+
+test('P0 语义字段只在运行时派生，旧素材包往返保持 dsh.paper-theater/1', async () => {
+  const legacy = {
+    format: 'dsh.paper-theater/1',
+    items: [{ id: 'legacy-letter', name: '旧信', template: 'letter', trigger: '旧信',
+      aliases: ['来信'], sample: ['标题', '正文', '落款'],
+      category: 'reveal', actions: ['reveal'], fields: [{ key: 'title' }],
+      fieldSpecs: [{ key: 'title' }], stateVersion: 1, example: ['标题'],
+      prompt: '旧提示', plainText: '旧纯文本' }]
+  }
+  const packed = await packPaperTheaterArchive({
+    meta: { format: PAPER_PACK_FORMAT, id: 'registry-roundtrip', name: '注册表往返' },
+    reading: legacy
+  })
+  assert.equal(packed.reading.items[0].category, undefined)
+  assert.equal(packed.reading.items[0].actions, undefined)
+  const unpacked = await unpackPaperTheaterArchive({ bytes: packed.bytes, filename: packed.filename })
+  assert.equal(unpacked.reading.items[0].category, undefined)
+  const hydrated = readingGroup(unpacked.reading, 'legacy', '旧包', new Set(), p => p)
+  assert.equal(hydrated.items[0].category, 'reveal')
+  assert.deepEqual(hydrated.items[0].fields.map(field => field.key), ['title', 'body', 'signature'])
+  assert.match(hydrated.items[0].plainText, /旧信/)
+  assert.match(hydrated.items[0].plainText, /标题：标题/)
+  assert.doesNotThrow(() => structuredClone(hydrated.items[0]))
 })

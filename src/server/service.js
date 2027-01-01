@@ -41,6 +41,8 @@ import magicScenes from '../shared/magic-scenes.js'
 import { magicLayout } from '../shared/magic-layout.js'
 import { isLayoutOrnament } from '../shared/layout.js'
 import magicProps from '../shared/harry-potter.json'
+import modernUrbanProps from '../shared/modern-urban.json'
+import { annotateItem } from '../shared/interactive-registry.js'
 import basicManifest from '../shared/basic.json'
 import printsManifest from '../shared/prints/manifest.json'
 
@@ -57,7 +59,7 @@ const magicGroup = {
   id: 'harry-potter',
   name: '哈利波特',
   desc: `${magicProps.length} 件互动道具、九幅插画、六枚页间印记和一套霍格沃茨藏书版排版风格。`,
-  items: magicProps.map(item => ({
+  items: magicProps.map(item => annotateItem({
     ...item,
     group: 'harry-potter',
     key: 'harry-potter/' + item.id,
@@ -68,6 +70,24 @@ const magicGroup = {
     minFields: item.minFields ?? item.fieldNames.length,
     skin: item.skinPresets[0].key,
     emblem: 'crest'
+  }))
+}
+
+const modernUrbanGroup = {
+  id: 'modern-urban',
+  name: '现代都市',
+  desc: `${modernUrbanProps.length} 件现代都市互动道具，覆盖手机、票夹、礼盒、行李、办公与日常生活场景。`,
+  items: modernUrbanProps.map(item => annotateItem({
+    ...item,
+    group: 'modern-urban',
+    key: 'modern-urban/' + item.id,
+    template: 'widget',
+    widgetId: 'modern-urban/' + item.id,
+    widgetVersion: item.version || 1,
+    trigger: item.trigger || item.name,
+    minFields: item.minFields ?? item.fieldNames.length,
+    skin: item.defaultSkin || item.skinPresets?.[0]?.key || '',
+    emblem: item.defaultEmblem || 'none'
   }))
 }
 
@@ -496,7 +516,7 @@ export function createStandalonePaperTheater({
         }
         textureSlots.push(out)
       }
-      studioItems.push({
+      studioItems.push(annotateItem({
         id: w.id,
         group: 'studio',
         key: 'studio/' + w.id,
@@ -517,7 +537,7 @@ export function createStandalonePaperTheater({
         textureSlots,
         textures,
         studio: true
-      })
+      }))
     }
     const studioGroup = {
       id: 'studio',
@@ -529,10 +549,10 @@ export function createStandalonePaperTheater({
 
     const custom = saved?.custom || []
     const edits = saved?.edits || {}
-    const rawEditable = [harbor, paper, magic, ...(studioItems.length ? [studioGroup] : []), ...externalGroups]
+    const rawEditable = [harbor, paper, magic, modernUrbanGroup, ...(studioItems.length ? [studioGroup] : []), ...externalGroups]
     const editedGroups = applyItemEdits(rawEditable, edits, artMap, resolveCustom)
     const customGrp = customGroup(baseItems, artMap, custom, resolveCustom)
-    const groups = [...editedGroups.slice(0, 3), customGrp, ...editedGroups.slice(3)]
+    const groups = [...editedGroups.slice(0, 4), customGrp, ...editedGroups.slice(4)]
 
     const choice = saved || { enabled: false, selected: DEFAULT_SELECTED, off: [], overrides: {}, revision: 0 }
     const view = {
@@ -913,6 +933,12 @@ export function createStandalonePaperTheater({
         const bytes = await readBuiltinAsset('harry-potter/' + builtin.id + '.txt')
         check(bytes, '找不到内置道具：' + builtin.name)
         return { id: builtin.widgetId, version: builtin.widgetVersion, html: bytes.toString('utf8') }
+      }
+      const modernUrban = modernUrbanGroup.items.find(item => item.widgetId === args.id)
+      if (modernUrban) {
+        const bytes = await readBuiltinAsset('modern-urban/' + modernUrban.id + '.txt')
+        check(bytes, '找不到内置道具：' + modernUrban.name)
+        return { id: modernUrban.widgetId, version: modernUrban.widgetVersion, html: bytes.toString('utf8') }
       }
       const widget = await widgetStore.get(args.id)
       check(widget, '找不到小组件：' + args.id)
