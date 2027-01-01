@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto'
 import { lstat, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { validateShortId } from '../src/shared/id.js'
 import scenes from '../src/shared/magic-scenes.js'
 import { tarotDeck } from '../src/shared/tarot.js'
 
@@ -12,27 +13,58 @@ const assets = path.join(root, 'assets')
 const prints = path.join(root, 'src/shared/prints')
 const generated = path.join(root, 'output/prints')
 const sha = bytes => createHash('sha256').update(bytes).digest('hex')
-const json = async file => JSON.parse(await readFile(path.join(root, 'src/shared', file), 'utf8'))
+const json = async file => JSON.parse(await readFile(file, 'utf8'))
 const serialize = obj => Buffer.from(JSON.stringify(obj, null, 2) + '\n')
 const info = file => lstat(file).catch(err => {
   if (err.code === 'ENOENT') return null
   throw err
 })
 
-export async function mediaCatalog() {
+// 同一份组件定义决定上传的文件、插件目录及运行时可读取的组件，避免三处各自维护包名。
+export async function widgetPacks(project = root) {
+  const ids = new Set(['harry-potter', 'modern-urban'])
+  const shared = path.join(project, 'src/shared')
+  const dirs = await readdir(path.join(project, 'assets'), { withFileTypes: true })
+  for (const id of dirs.filter(dir => dir.isDirectory()).map(dir => dir.name).sort()) {
+    if (id === 'prints' || !/^[a-z0-9_-]+$/.test(id)) continue
+    if ((await info(path.join(shared, id + '.json')))?.isFile()) ids.add(id)
+  }
+  const packs = []
+  for (const id of ids) {
+    validateShortId(id)
+    if (['paper', 'harbor', 'custom', 'studio', 'pack', 'reading', 'basic'].includes(id)) throw new Error('组件包名冲突 ' + id)
+    const data = await json(path.join(shared, id + '.json'))
+    const items = Array.isArray(data) ? data : data.items
+    if (!Array.isArray(items) || !items.length) throw new Error('组件包缺少条目 ' + id)
+    const seen = new Set()
+    for (const item of items) {
+      validateShortId(item.id)
+      if (seen.has(item.id)) throw new Error('重复的内置组件 ' + id + '/' + item.id)
+      if (!item.name || !Array.isArray(item.fieldNames)) throw new Error('缺少内置组件信息 ' + id + '/' + item.id)
+      seen.add(item.id)
+    }
+    const pack = { id, name: data.name || id, desc: data.desc || '', items }
+    if (id === 'harry-potter') {
+      pack.name = '哈利波特'
+      pack.desc = items.length + ' 件互动道具、九幅插画、六枚页间印记和一套霍格沃茨藏书版排版风格。'
+    } else if (id === 'modern-urban') {
+      pack.name = '现代都市'
+      pack.desc = items.length + ' 件现代都市互动道具，覆盖手机、票夹、礼盒、行李、办公与日常生活场景。'
+    }
+    packs.push(pack)
+  }
+  return packs
+}
+
+export async function mediaCatalog(packs) {
+  packs ??= await widgetPacks()
   const files = {}
-  const harbor = new Set((await json('reading.json')).images.map(img => img.path))
+  const harbor = new Set((await json(path.join(root, 'src/shared/reading.json'))).images.map(img => img.path))
   const required = [...harbor, ...scenes.images.map(img => img.path), 'tarot-sources.txt',
     ...tarotDeck.map(card => 'art-' + card.key + '.webp'),
-    ...['dial', 'diary', 'map', 'scroll', 'seal', 'watch'].map(name => 'art-' + name + '.webp')]
-  // 新组件包沿用 assets/<包名>/ 和 src/shared/<包名>.json 的约定即可。
-  const groups = new Set(['harry-potter', 'modern-urban'])
-  for (const entry of await readdir(assets, { withFileTypes: true })) {
-    if (entry.isDirectory() && entry.name !== 'prints' && /^[a-z0-9-]+$/.test(entry.name) &&
-        (await info(path.join(root, 'src/shared', entry.name + '.json')))?.isFile()) groups.add(entry.name)
-  }
-  for (const group of groups) {
-    for (const item of await json(group + '.json')) required.push(group + '/' + item.id + '.txt')
+    ...['dial', 'diary', 'map', 'scroll', 'seal', 'star', 'watch'].map(name => 'art-' + name + '.webp')]
+  for (const { id, items } of packs) {
+    for (const item of items) required.push(id + '/' + item.id + '.txt')
   }
   const magic = path.join(root, 'src/client/paper/props/magic')
   for (const name of await readdir(magic)) {
@@ -41,13 +73,17 @@ export async function mediaCatalog() {
     for (const match of source.matchAll(/__DSH_ART_PREFIX__\s*\+\s*['"]([^'"]+)["']/g)) required.push(match[1])
   }
   // 只收录内置素材，忽略本地预览、用户导出包和临时文件。
-  const names = await readdir(assets, { recursive: true })
-  for (const rel of names.map(name => name.split(path.sep).join('/')).sort()) {
-    if (rel.startsWith('prints/')) continue
-    if (!/^(?:[a-z0-9-]+\/)?[a-z0-9-]+\.webp$/.test(rel) && !required.includes(rel)) continue
-    if (!/^(?:[a-z0-9-]+\/)?[a-z0-9-]+\.(txt|webp)$/.test(rel)) throw new Error('非法素材路径 ' + rel)
+  for (const { id } of packs) {
+    const dir = path.join(assets, id)
+    if (!(await info(dir))?.isDirectory()) throw new Error('缺少内置素材目录 ' + id)
+    for (const file of await readdir(dir)) {
+      if (/^[a-z0-9_-]+\.webp$/.test(file)) required.push(id + '/' + file)
+    }
+  }
+  for (const rel of [...new Set(required)].sort()) {
+    if (!/^(?:[a-z0-9_-]+\/)?[a-z0-9_-]+\.(txt|webp)$/.test(rel)) throw new Error('非法素材路径 ' + rel)
     const file = path.join(assets, rel)
-    if (!(await lstat(file)).isFile()) throw new Error('素材必须为普通文件 ' + rel)
+    if (!(await info(file))?.isFile()) throw new Error('缺少内置素材或并非普通文件 ' + rel)
     const data = await readFile(file)
     if (!data.length) throw new Error('空素材 ' + rel)
     const pack = rel.includes('/') ? rel.split('/')[0] : harbor.has(rel) ? 'harbor' : 'paper'
@@ -55,7 +91,6 @@ export async function mediaCatalog() {
     const name = path.basename(rel).replace('.', '-' + sha256.slice(0, 16) + '.')
     files[rel] = { file: 'packs/' + pack + '/' + name, bytes: data.length, sha256 }
   }
-  for (const rel of required) if (!Object.hasOwn(files, rel)) throw new Error('缺少内置素材 ' + rel)
   return files
 }
 

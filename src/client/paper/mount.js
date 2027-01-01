@@ -146,13 +146,13 @@ export function mountCard(container, initial) {
   let pendingAnimate = false
   let stopAnim = null
   let artHandle = null
+  let pendingImage = null
   let propHandle = null
   let currentRaw = block?.raw || ''
   let currentTemplate = block?.item?.template || ''
   let rootNode = null
   let disposed = false
 
-  let pendingImage
   let progress, events, loading, storageWarning
   function startProgress(options) {
     pendingImage = null

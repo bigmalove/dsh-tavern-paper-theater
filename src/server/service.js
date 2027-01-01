@@ -40,8 +40,6 @@ import harborManifest from '../shared/reading.json'
 import magicScenes from '../shared/magic-scenes.js'
 import { magicLayout } from '../shared/magic-layout.js'
 import { isLayoutOrnament } from '../shared/layout.js'
-import magicProps from '../shared/harry-potter.json'
-import modernUrbanProps from '../shared/modern-urban.json'
 import { annotateItem } from '../shared/interactive-registry.js'
 import basicManifest from '../shared/basic.json'
 import printsManifest from '../shared/prints/manifest.json'
@@ -55,41 +53,23 @@ const PENDING_IMPORT_TTL_MS = 15 * 60 * 1000
 const MEDIA_KEY_EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' }
 const BUILTIN_ASSET_PREFIX = '/api/dsh-tavern/plugin-assets/dsh-tavern-paper-theater/'
 
-const magicGroup = {
-  id: 'harry-potter',
-  name: '哈利波特',
-  desc: `${magicProps.length} 件互动道具、九幅插画、六枚页间印记和一套霍格沃茨藏书版排版风格。`,
-  items: magicProps.map(item => annotateItem({
+const widgetGroups = __DSH_WIDGET_PACKS__.map(({ id, name, desc, items }) => ({
+  id, name, desc, builtinWidgets: true,
+  items: items.map(item => annotateItem({
     ...item,
-    group: 'harry-potter',
-    key: 'harry-potter/' + item.id,
+    group: id,
+    key: id + '/' + item.id,
     template: 'widget',
-    widgetId: 'harry-potter/' + item.id,
-    widgetVersion: 1,
-    trigger: item.trigger || item.name,
-    minFields: item.minFields ?? item.fieldNames.length,
-    skin: item.defaultSkin || item.skinPresets?.[0]?.key || '',
-    emblem: item.defaultEmblem || 'crest'
-  }))
-}
-
-const modernUrbanGroup = {
-  id: 'modern-urban',
-  name: '现代都市',
-  desc: `${modernUrbanProps.length} 件现代都市互动道具，覆盖手机、票夹、礼盒、行李、办公与日常生活场景。`,
-  items: modernUrbanProps.map(item => annotateItem({
-    ...item,
-    group: 'modern-urban',
-    key: 'modern-urban/' + item.id,
-    template: 'widget',
-    widgetId: 'modern-urban/' + item.id,
+    widgetId: id + '/' + item.id,
     widgetVersion: item.version || 1,
     trigger: item.trigger || item.name,
     minFields: item.minFields ?? item.fieldNames.length,
     skin: item.defaultSkin || item.skinPresets?.[0]?.key || '',
-    emblem: item.defaultEmblem || 'none'
+    emblem: item.defaultEmblem || (id === 'harry-potter' ? 'crest' : 'none')
   }))
-}
+}))
+const magicGroup = widgetGroups.find(group => group.id === 'harry-potter')
+const builtinWidgets = new Map(widgetGroups.flatMap(group => group.items.map(item => [item.widgetId, item])))
 
 const DEFAULT_SELECTED = [
   'harbor/coast-etch',
@@ -549,10 +529,11 @@ export function createStandalonePaperTheater({
 
     const custom = saved?.custom || []
     const edits = saved?.edits || {}
-    const rawEditable = [harbor, paper, magic, modernUrbanGroup, ...(studioItems.length ? [studioGroup] : []), ...externalGroups]
+    const builtins = [harbor, paper, ...widgetGroups.map(group => group === magicGroup ? magic : group)]
+    const rawEditable = [...builtins, ...(studioItems.length ? [studioGroup] : []), ...externalGroups]
     const editedGroups = applyItemEdits(rawEditable, edits, artMap, resolveCustom)
     const customGrp = customGroup(baseItems, artMap, custom, resolveCustom)
-    const groups = [...editedGroups.slice(0, 4), customGrp, ...editedGroups.slice(4)]
+    const groups = [...editedGroups.slice(0, builtins.length), customGrp, ...editedGroups.slice(builtins.length)]
 
     const choice = saved || { enabled: false, selected: DEFAULT_SELECTED, off: [], overrides: {}, revision: 0 }
     const view = {
@@ -951,17 +932,11 @@ export function createStandalonePaperTheater({
       return await widgetStore.remove(args.id)
     }
     if (op === 'widgetRuntimeHtml') {
-      const builtin = magicGroup.items.find(item => item.widgetId === args.id)
+      const builtin = builtinWidgets.get(args.id)
       if (builtin) {
-        const bytes = await readBuiltinAsset('harry-potter/' + builtin.id + '.txt')
+        const bytes = await readBuiltinAsset(builtin.widgetId + '.txt')
         check(bytes, '找不到内置道具：' + builtin.name)
         return { id: builtin.widgetId, version: builtin.widgetVersion, html: bytes.toString('utf8') }
-      }
-      const modernUrban = modernUrbanGroup.items.find(item => item.widgetId === args.id)
-      if (modernUrban) {
-        const bytes = await readBuiltinAsset('modern-urban/' + modernUrban.id + '.txt')
-        check(bytes, '找不到内置道具：' + modernUrban.name)
-        return { id: modernUrban.widgetId, version: modernUrban.widgetVersion, html: bytes.toString('utf8') }
       }
       const widget = await widgetStore.get(args.id)
       check(widget, '找不到小组件：' + args.id)

@@ -182,8 +182,8 @@ function previewScenes(catalog) {
     ['雾港六件', ['harbor/wax-letter', 'harbor/ferry-ticket', 'harbor/secret-telegram',
       'harbor/antique-map', 'paper/polaroid', 'harbor/private-diary']],
     ['通用道具', ['paper/archive', 'paper/newspaper', 'paper/scroll', 'paper/watch', 'paper/tarot']],
-    ['哈利波特', items.filter(item => item.group === 'harry-potter' && !item.ornament).map(item => item.key)],
-    ['现代都市', items.filter(item => item.group === 'modern-urban').map(item => item.key)],
+    ...(catalog?.groups || []).filter(group => group.builtinWidgets).map(group =>
+      [group.name, group.items.filter(item => !item.ornament).map(item => item.key)]),
     ['现代道具', ['paper/receipt', 'paper/phone', 'paper/vitals']]
   ].map(([shortTitle, keys]) => {
     const cards = keys.map(key => items.find(i => i.key === key)).filter(i => i?.sample)

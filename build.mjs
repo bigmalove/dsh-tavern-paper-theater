@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 构建、校验、本地安装与打包独立纸上剧场插件 dsh-tavern-paper-theater。
-import { mediaCatalog, printCatalog } from './scripts/media-assets.mjs'
+import { mediaCatalog, printCatalog, widgetPacks } from './scripts/media-assets.mjs'
 import { copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import os from 'node:os'
@@ -70,14 +70,17 @@ async function syncSkill({ check = false } = {}) {
   return { changed: false }
 }
 
-async function buildServer(media, { check = false } = {}) {
+async function buildServer(media, packs, { check = false } = {}) {
   const esbuild = loadEsbuild()
   const result = await esbuild.build({
     absWorkingDir: PLUGIN_ROOT,
     entryPoints: [path.join(PLUGIN_ROOT, 'src/server/index.js')],
     bundle: true,
     platform: 'node',
-    define: { __DSH_BUILTIN_MEDIA__: JSON.stringify(media) },
+    define: {
+      __DSH_BUILTIN_MEDIA__: JSON.stringify(media),
+      __DSH_WIDGET_PACKS__: JSON.stringify(packs)
+    },
     format: 'esm',
     target: 'node22',
     external: ['node:*'],
@@ -235,10 +238,11 @@ export async function installLocal(targetDir = DEFAULT_INSTALL_DIR) {
 }
 
 export async function buildAll({ check = false } = {}) {
-  const media = await mediaCatalog()
+  const packs = await widgetPacks()
+  const media = await mediaCatalog(packs)
   const assets = { count: Object.keys(media).length, changed: 0 }
   const skill = await syncSkill({ check })
-  const server = await buildServer(media, { check })
+  const server = await buildServer(media, packs, { check })
   const client = await buildClient({ check })
   return { assets, skill, server, client }
 }

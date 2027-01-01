@@ -68,7 +68,13 @@ node build.mjs --install /path/to/plugins/dsh-tavern-paper-theater
 
 1. 在插件仓库的 **Settings → Secrets and variables → Actions** 中配置 `MEDIA_ASSETS_TOKEN`。使用仅对目标仓库有 Contents 读写权限并获准推送 `media-assets` 的令牌。默认的工作流令牌仅用于读取插件仓库。令牌只存放在 GitHub Actions Secret 中。
 2. 修改内置素材后运行 `npm run build`，连同源文件一起提交构建产物。插件仓库 `main` 收到相关变更后自动发布，也可在 Actions 中手动运行 **Publish paper theater media**。首次发布或新增素材时，等工作流成功后再分发新插件。
-3. 每个组件包都有独立的 `manifest.json`。文件名含内容摘要，旧文件保留供历史版本读取。运行时以插件内的完整哈希为准。重复发布相同内容会跳过提交。若主仓库同时有更新导致推送冲突，重新运行工作流即可。
+3. 每个组件包都有独立的 `manifest.json`。文件名含内容摘要，旧文件保留供历史版本读取。运行时以插件内的完整哈希为准。重复发布相同内容会跳过提交。若其他项目同时更新分支，工作流保留其提交，最多尝试推送三次。若 `paper-theater/` 也有并发更新，工作流会停止，请核对变更后重新运行。
+
+### 新增内置互动组件包
+
+以 `letters` 为例，在 `src/shared/letters.json` 写入组件清单，在 `assets/letters/` 放入每个条目对应的 `<组件 ID>.txt` 和配套 WebP 图版。清单可以直接使用[组件数组](src/shared/modern-urban.json)，也可以用对象的 `items` 字段存放该数组，用 `name` 和 `desc` 指定包名和说明。包 ID 和组件 ID 使用小写字母、数字、下划线或连字符，以字母或数字开头，最长 64 个字符。
+
+构建时插件会把新包加入目录和试读，发布时自动生成 `paper-theater/packs/letters/manifest.json`。组件内容首次使用时按清单下载，在沙盒内运行。已登记包目录顶层的 WebP 会一起发布，请将未发布的草稿和预览图放在 `output/`。
 
 ### 维护预制底图
 
